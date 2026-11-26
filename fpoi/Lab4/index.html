@@ -169,14 +169,14 @@ textarea{width:100%;font:12px var(--mono);height:110px;border:1px solid var(--li
 .pcbx{background:#66753a;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:6px 6px;border:2px solid #3e4a20;border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:8px;color:#f1efcf}
 .pcbx .lbl{color:#f1efcf;font-size:11px}
 .pcbx .num{background:#1d2410;color:#fff}
-.pcbx .r1{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;justify-content:space-between}
-.pcbx .rm{display:grid;grid-template-columns:minmax(120px,150px) minmax(0,1fr) auto;gap:8px 12px;align-items:start}
-@media (max-width:620px){.pcbx .rm{grid-template-columns:minmax(0,1fr)}}
+.pcbx{width:620px;box-sizing:border-box;flex:none}.pcbxw{overflow-x:auto}
+.pcbx .r1{display:flex;flex-wrap:nowrap;gap:8px 14px;align-items:flex-end;justify-content:space-between}
+.pcbx .rm{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:8px 12px;align-items:start}
 .pcbx .col{display:flex;flex-direction:column;gap:8px;min-width:0}
-.bncs{display:flex;gap:6px}
+.bncs{display:flex;gap:3px;margin:-4px 0 0 -5px;align-self:flex-start}
 .bnc{display:flex;flex-direction:column;align-items:center;gap:2px}
-.bnc i{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle,#555 0 18%,#c8ccd0 20% 55%,#8d939a 57%);border:2px solid #666}
-.bnc small{font-size:10px}
+.bnc i{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle,#555 0 18%,#c8ccd0 20% 55%,#8d939a 57%);border:2px solid #666}
+.bnc small{font-size:8px;line-height:1}
 .jmps{display:flex;gap:6px}
 .jmp{display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;padding:0;color:inherit}
 .jmp i{width:26px;height:16px;border-radius:3px;background:#2b3317;position:relative;display:block}
@@ -251,6 +251,13 @@ details.sub > summary{font-size:12.5px;font-weight:500;color:var(--muted)}
 .mode b{font-weight:600}
 .steps small{display:block;color:var(--muted);font-size:12px;line-height:1.25}
 .leg{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px}.leg b{font-family:var(--mono)}
+.pcbx [title]{cursor:help}.pcbx button[title]{cursor:pointer}
+.pwrb{display:flex;align-items:center;gap:6px;flex-direction:row}
+.tglw{display:inline-flex;align-items:center;gap:5px;background:none;border:0;padding:0;color:#f1efcf}
+.tglw .z{font:700 14px var(--mono);opacity:.55}.tglw:not(.on) .z:first-child{opacity:1}.tglw.on .z.o{opacity:1}
+.tgl{width:44px;height:24px;border-radius:12px;background:#1d2410;position:relative;display:block;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)}
+.tgl::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:linear-gradient(160deg,#fafaf4,#aeaea2);box-shadow:0 2px 0 #555,0 3px 3px rgba(0,0,0,.4);transition:transform .12s}
+.tglw.on .tgl::after{transform:translateX(20px);background:linear-gradient(160deg,#9fd8ff,#2a7fe0)}
 </style>
 </head>
 <body data-root="../">
@@ -621,7 +628,7 @@ if (typeof module !== 'undefined') module.exports = M;
     if (DEBUG){ var ce = S.chips.eeprom, cf = S.chips.flash, V0 = UI.student;
       h += '<div class="dbg" id="dbg">ТЕСТ  EEPROM: стерто=' + ce.erased + ' tCE/tOE/tDF=' + ce.t.tCE + '/' + ce.t.tOE + '/' + ce.t.tDF + ' нс' + (V0 ? ' mem[' + V0.ea + ']=' + M.rd(ce, V0.ea) : '') +
         '\nТЕСТ  Flash: стан=' + cf.st + ' tCE/tOE/tOHZ=' + cf.t.tCE + '/' + cf.t.tOE + '/' + cf.t.tDF + ' нс' + (V0 ? ' сектор стерто=' + cf.sect[V0.fa >> 12] + ' mem[' + V0.fa + ']=' + M.rd(cf, V0.fa) : '') + '</div>'; }
-    h += '<p class="note">' + (V ? 'Адреса й байт у HEX: переведіть у двійкову (шпаргалка нижче). У мікросхемах чужі дані – починайте зі стирання. Для кожної: стерти, записати, зчитати, зняти осцилограму.' : 'Оберіть групу і себе у списку, щоб отримати комірку і байт.') + '</p>';
+    h += '<p class="note">' + (V ? 'Адреса й байт у HEX: переведіть у двійкову (шпаргалка нижче). Наведіть курсор на елемент макета – з\'явиться підказка. У мікросхемах чужі дані – починайте зі стирання. Для кожної: стерти, записати, зчитати, зняти осцилограму.' : 'Оберіть групу і себе у списку, щоб отримати комірку і байт.') + '</p>';
     if (!UI.tutor) h += '<div class="row"><button type="button" class="btn" id="tutE" data-a="tut" data-v="eeprom">Навчання: EEPROM</button><button type="button" class="btn" id="tutF" data-a="tut" data-v="flash">Навчання: Flash</button><span class="note">Покроково на тренувальній комірці, потім свій варіант.</span></div>';
     $('task').innerHTML = h;
   }
@@ -653,17 +660,57 @@ if (typeof module !== 'undefined') module.exports = M;
     return h + '</div>';
   }
   function jmp(id, n, t, on, hv){ return '<button type="button" id="' + id + '" class="jmp' + (hv ? ' hv' : '') + (on ? ' on' : '') + '" data-a="' + id + '" aria-pressed="' + on + '" aria-label="Перемичка ' + n + ' ' + t + '"><i></i><small><span class="num">' + n + '</span>' + t + '</small></button>'; }
+  /* підказки при наведенні (title) для елементів макета */
+  function fit(){
+    var w = document.querySelector('.pcbxw'), b = w && w.firstChild; if (!b) return;
+    b.style.zoom = ''; var avail = w.clientWidth, nat = 620;
+    if (avail && avail < nat) b.style.zoom = (avail / nat).toFixed(3);
+  }
+  window.addEventListener('resize', fit);
+  function tips(){
+    var ee = (S.module === 'eeprom'), root = $('stand');
+    var NUM = {
+      '1':'Адреса A0…A16: яку комірку (байт) вибрано. ON = «1». A0 – молодший біт, перемикач 1.',
+      '2':'Змінний модуль: мікросхема W27C512 (EEPROM) або SST39SF010A (Flash). Міняти лише при вимкненому живленні.',
+      '3':'Дані Q (DQ0…DQ7): 8 бітів байта, який записуєте. ON = «1». Перемикач 1 – DQ0.',
+      '4':'Живлення 5 В: вмикає мікросхему.',
+      '6':'Індикатори DQ0…DQ7: що зараз на виходах даних. Світиться = «1».',
+      '7':'Гніздо 12–14 В: зовнішня напруга VPP – 12 В для запису, 14 В для стирання EEPROM.',
+      '8': ee ? 'OE/VPP: Output Enable (дозвіл виходу; «0» – дані з комірки видно на індикаторах) і водночас вхід програмувальної напруги VPP: натиснута кнопка подає на нього напругу з гнізда 12–14 В.' : 'OE: Output Enable – дозвіл виходу. Відпущена = «0» – дані видно на індикаторах; натиснута = «1» – виходи вимкнено.',
+      '9':'CE: Chip Enable – вибір мікросхеми. Натиснута = «0»: мікросхема вибрана й працює; відпущена = «1»: очікування. Під час запису чи стирання натискання CE – це імпульс.',
+      '10':'Перемичка 10: з\'єднує вхід CE з генератором (для осцилограми).',
+      '11':'Перемичка 11: з\'єднує вхід OE з генератором (для осцилограми).',
+      '12':'Роз\'єм 12: вхід сигналу від генератора.',
+      '13':'Роз\'єм 13: вихід до осцилографа (канали К1 і К2).',
+      '14':'Перемичка 14: подає напругу 12–14 В з гнізда на вхід A9 (EEPROM). 12 В – режим ID, 14 В разом з VPP – стирання.'
+    };
+    Array.prototype.forEach.call(root.querySelectorAll('.num'), function(n){
+      var tip = NUM[n.textContent.trim()]; if (!tip) return;
+      var host = n.closest('button, .grp, .bnc, .jmp, .col, .chipmod') || n.parentNode;
+      if (!host.title) host.title = tip;
+    });
+    function t(id, tip){ var e = $(id); if (e) e.title = tip; }
+    for (var i = 0; i < 18; i++){
+      var tip = i < 17 ? 'A' + i + ': адресний вхід ' + i + ' (вага 2^' + i + ' в адресі).' : 'WE: Write Enable – дозвіл запису. ON = «0»: мікросхема приймає команду або дані (Flash).';
+      if (i === 9) tip += ee ? ' У EEPROM на A9 від перемички 14 подається 12–14 В – службові режими.' : '';
+      if (ee && i >= 16) tip = 'Не використовується: у W27C512 лише A0…A15.';
+      t('a' + i, tip);
+    }
+    for (i = 0; i < 8; i++){ t('d' + i, 'DQ' + i + ': біт ' + i + ' даних (вага 2^' + i + '). ON = «1».'); t('led' + i, 'DQ' + i + ': світиться = «1», не світиться = «0».'); }
+    t('aux0', 'Блок 12–14 В вимкнено.'); t('aux12', '12 В: напруга програмування (запис).'); t('aux14', '14 В: напруга стирання EEPROM.');
+    t('mod-eeprom', 'EEPROM W27C512: стирається всім чипом, пишеться напругою VPP.'); t('mod-flash', 'Flash SST39SF010A: 5 В, запис і стирання командами.');
+  }
   function renderStand(){
     var c = S.chips[S.module], L = M.leds(S), h = '', i, ee = (S.module === 'eeprom');
-    h += '<h2>Макет</h2>' + tutorHtml() + '<div class="pcbx">';
+    h += '<h2>Макет</h2>' + tutorHtml() + '<div class="pcbxw"><div class="pcbx">';
     /* верхній ряд: BNC, перемички, дані Q, живлення */
     h += '<div class="r1">';
-    h += '<div class="bncs"><div class="bnc"><span class="num">12</span><i></i><small>Генератор</small></div><div class="bnc"><span class="num">13</span><i></i><small>Осцилограф</small></div></div>';
+    h += '<div class="bncs"><div class="bnc"><span class="num">12</span><i></i><small>Ген.</small></div><div class="bnc"><span class="num">13</span><i></i><small>Осц.</small></div></div>';
     h += '<div class="jmps">' + jmp('sw10', 10, '→CE', S.sw10) + jmp('sw11', 11, '→OE', S.sw11) + '</div>';
     h += '<div class="grp"><span class="lbl"><span class="num">3</span>Дані Q (ON = «1»)</span><div class="dipbox h"><span class="on-l">ON</span>';
     for (i=0;i<8;i++) h += swHtml('d' + i, S.data[i], i + 1, 'DQ' + i, false, '');
     h += '</div></div>';
-    h += '<div class="pwrb"><span class="jack" title="Живлення 5 В"></span><button type="button" id="pwr" class="pbtn' + (S.power ? ' on' : '') + '" data-a="power" aria-pressed="' + S.power + '"><span class="cap"><b></b></span><span class="t"><b><span class="num">4</span>5 В</b><small>' + (S.power ? 'увімкнено' : 'вимкнено') + '</small></span></button><i class="pled' + (S.power ? ' on' : '') + '"></i></div>';
+    h += '<div class="pwrb"><span class="lbl"><span class="num">4</span>Живлення</span><button type="button" id="pwr" class="tglw' + (S.power ? ' on' : '') + '" data-a="power" aria-pressed="' + S.power + '" aria-label="Живлення"><b class="z">0</b><i class="tgl"></i><b class="z o">I</b></button><i class="pled' + (S.power ? ' on' : '') + '"></i></div>';
     h += '</div>';
     /* середина: ліворуч кнопки, по центру модуль, праворуч адресні DIP */
     h += '<div class="rm">';
@@ -684,12 +731,13 @@ if (typeof module !== 'undefined') module.exports = M;
     for (i=0;i<8;i++) h += '<div class="led"><i id="led' + i + '" class="' + (L.bits[i] ? (L.dim ? 'dim' : 'on') : '') + '"></i><span>' + i + '</span></div>';
     h += '</div></div></div>';
     h += '<div class="col"><span class="lbl"><span class="num">1</span>Адреса A0 … A16, WE (ON = «1»)</span><div class="row" style="align-items:flex-start;gap:8px">' + dipV(0, 10) + dipV(10, 18) + '</div></div>';
-    h += '</div></div>';
+    h += '</div></div></div>';
     h += cellsHtml(c, M.pins(S).A);
     var hint = UI.hint || standHint();
     h += '<div class="hint' + (hint.warn ? ' warn' : '') + '" id="hint">' + esc(hint.t) + '</div>';
     h += '<div class="row"><button type="button" class="btn" id="btnShotStand" data-a="shotstand">Знімок стенда для звіту</button></div>' + shotHtml('stand', 'stend.png');
     $('stand').innerHTML = h;
+    tips(); fit();
   }
   function tutorHtml(){
     var T = UI.tutor; if (!T) return '';
