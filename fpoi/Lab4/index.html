@@ -133,6 +133,9 @@ td.mono,th.mono{font-family:var(--mono)}
 .cell .q{font:500 10px/1 var(--mono);color:var(--muted)}
 .cell.inj .fg{animation:inj .9s ease-out}
 .cell.ej .fg{animation:ej .9s ease-out}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:16px;height:16px;border:3px solid #cfd6dd;border-top-color:var(--accent,#1f6fb2);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-3px;margin-right:8px}
+.ldg{margin:8px 0;padding:8px 10px;background:#eef4fb;border-radius:6px;font-size:14px}
 @keyframes inj{0%{background:var(--hv);transform:scale(1.15)}100%{background:var(--panel);transform:none}}
 @keyframes ej{0%{background:var(--accent);transform:scale(1.15)}100%{background:var(--panel);transform:none}}
 @media (prefers-reduced-motion:reduce){.cell.inj .fg,.cell.ej .fg{animation:none}.sw button::after{transition:none}}
@@ -616,8 +619,9 @@ if (typeof module !== 'undefined') module.exports = M;
     var h = '', groups = [], i;
     UI.students.forEach(function(s){ if (groups.indexOf(s.group) < 0) groups.push(s.group); });
     if (groups.indexOf(UI.group) < 0) UI.group = groups.length === 1 ? groups[0] : '';
-    h += '<div class="row"><div class="grp"><label class="lbl" for="selGroup">Група</label><select id="selGroup"><option value="">– оберіть –</option>' + groups.map(function(g){ return '<option' + (g === UI.group ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></div>';
-    h += '<div class="grp"><label class="lbl" for="selStudent">Студент</label><select id="selStudent"' + (UI.group ? '' : ' disabled') + '><option value="">– оберіть себе –</option>' + UI.students.filter(function(s){ return s.group === UI.group; }).map(function(s){ return '<option value="' + esc(s.id) + '"' + (UI.student && UI.student.id === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></div>';
+    h += '<div class="row"><div class="grp"><label class="lbl" for="selGroup">Група</label><select id="selGroup"' + (UI.loading ? ' disabled' : '') + '><option value="">– оберіть –</option>' + groups.map(function(g){ return '<option' + (g === UI.group ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></div>';
+    h += '<div class="grp"><label class="lbl" for="selStudent">Студент</label><select id="selStudent"' + (UI.group && !UI.loading ? '' : ' disabled') + '><option value="">– оберіть себе –</option>' + UI.students.filter(function(s){ return s.group === UI.group; }).map(function(s){ return '<option value="' + esc(s.id) + '"' + (UI.student && UI.student.id === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></div>';
+    if (UI.loading) h += '<div class="ldg" role="status"><i class="spin"></i>Завантаження списку студентів…</div>';
     var V = UI.student;
     if (V){
       h += '<div class="vbox" id="vE"><div class="lbl">Варіант ' + esc(V.variant) + ' · EEPROM</div>комірка <b class="big">' + X(V.ea, 4) + '</b> байт <b class="big">' + X(V.ed, 2) + '</b></div>';
@@ -636,15 +640,16 @@ if (typeof module !== 'undefined') module.exports = M;
     if (!SETTINGS.script_url){ UI.loadMsg = 'Демо-режим: список студентів умовний, статус нікуди не надсилається.'; return; }
     function use(d){ var s = toStudents(d.groups, d.variants); if (!s.length) throw new Error('empty'); UI.students = s; UI.demo = false; UI.loadMsg = '';
       if (UI.student){ var f = s.filter(function(x){ return x.id === UI.student.id; })[0]; UI.student = f || null; } }
-    UI.loadMsg = 'Завантаження списків…';
+    UI.loadMsg = ''; UI.loading = true;
     try { fetch(SETTINGS.script_url + '?action=init&lab=4').then(function(r){ return r.json(); }).then(function(d){
-      use(d); try { localStorage.setItem(KEY + '_lists', JSON.stringify(d)); } catch(e){} render();
+      UI.loading = false; use(d); try { localStorage.setItem(KEY + '_lists', JSON.stringify(d)); } catch(e){} render();
     }).catch(function(){
+      UI.loading = false;
       var c = null; try { c = JSON.parse(localStorage.getItem(KEY + '_lists')); } catch(e){}
       try { use(c); UI.loadMsg = 'Немає зв\'язку з таблицею: використано збережений список.'; }
       catch(e2){ UI.loadMsg = 'Не вдалося отримати список студентів. Перевірте з\'єднання й оновіть сторінку. Працює демо-режим.'; }
       render();
-    }); } catch(e){ UI.loadMsg = 'Демо-режим.'; }
+    }); } catch(e){ UI.loading = false; UI.loadMsg = 'Демо-режим.'; }
   }
 
   /* ---------- стенд ---------- */
