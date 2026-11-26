@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ЛР 5. Логічні схеми на тунельних діодах</title>
+<style>
+/* Кольори беруться зі спільного оформлення сайту (site.js): --bg, --card, --ink, --mut, --line, --acc */
+:root{--panel:var(--card,#fff);--board:#e6ebf1;--muted:var(--mut,#5d6b7a);--accent:var(--acc,#1f6fb2);--accent-soft:#eaf3fb;--warn:#a3420c;--warn-soft:#fff1e6;--ok:#127a3a;--bad:#b3261e;
+  --sans:system-ui,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,Consolas,Menlo,monospace}
+*{box-sizing:border-box}
+main{max-width:1280px;margin:0 auto;padding:8px 10px}
+.lr{font-size:12px;font-weight:bold;color:var(--acc);text-transform:uppercase;letter-spacing:.04em}
+.demo{font-size:12.5px;background:#fff4d6;border:1px solid #f0d58a;border-radius:8px;padding:6px 10px}
+.dbg{font:12px monospace;background:#222;color:#9f9;padding:6px 8px;border-radius:8px;white-space:pre-wrap}
+h1{font-size:19px;margin:0;line-height:1.25}
+h2{font-size:14px;margin:0 0 4px;font-weight:600}
+p{margin:0}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.wrap{display:flex;flex-direction:column;gap:10px}
+.top{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:flex-end;justify-content:space-between}
+.cols{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:10px;align-items:start}
+@media (max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end}
+.grp{display:flex;flex-direction:column;gap:4px;min-width:0}
+.lbl{font-size:12px;color:var(--muted)}
+.num{display:inline-block;min-width:18px;padding:0 4px;border-radius:9px;background:var(--ink);color:var(--panel);font:600 11px/16px var(--mono);text-align:center;margin-right:4px}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 10px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--panel);padding:6px 12px;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent);color:#fff}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
+select,input.in{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--panel)}
+input.in{width:110px;font-family:var(--mono)}
+.note{font-size:12.5px;color:var(--muted)}
+.info{background:var(--accent-soft);border-left:3px solid var(--accent);padding:6px 10px;border-radius:4px;font-size:13px}
+.vbox{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--board);font-size:14px}
+.spin{display:inline-block;width:16px;height:16px;border:3px solid #cfd6dd;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ldg{margin:8px 0;padding:8px 10px;background:#eef4fb;border-radius:6px;font-size:14px}
+details>summary{cursor:pointer;font-weight:600}
+details.card>summary{list-style:revert}
+.leg{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px;margin:4px 0}
+/* хід роботи */
+.mode{background:var(--accent-soft);border-radius:6px;padding:6px 10px;font-size:14px}
+ul.steps{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:6px 14px}
+ul.steps li{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+ul.steps .box{flex:none;width:20px;height:20px;border:2px solid var(--line);border-radius:4px;margin-top:1px}
+ul.steps li.done .box{background:var(--ok);border-color:var(--ok);position:relative}
+ul.steps li.done .box::after{content:"✓";color:#fff;font-size:14px;position:absolute;left:3px;top:-2px}
+ul.steps small{display:block;color:var(--muted);font-size:12px}
+.diag{display:flex;flex-direction:column;gap:4px;font-size:13.5px}
+.diag div{padding:5px 8px;border-radius:5px}
+.diag .ok{background:#e6f5ea;color:#0d5a2a}.diag .no{background:var(--warn-soft);color:var(--warn)}.diag .inf{background:var(--accent-soft)}
+/* стенд */
+.board{background:var(--board);border:1px solid var(--line);border-radius:8px;padding:8px}
+svg.sch{width:100%;height:auto;display:block}
+svg.sch text{font:19px var(--sans);fill:var(--ink)}
+svg.sch .w{stroke:var(--ink);stroke-width:1.6;fill:none}
+svg.sch .w.hi{stroke:var(--accent);stroke-width:2.4}
+svg.sch .box{fill:var(--panel);stroke:var(--ink);stroke-width:1.6}
+svg.sch .sw{cursor:pointer}
+svg.sch .sw:hover .lever{stroke:var(--accent)}
+svg.sch .lever{stroke:var(--ink);stroke-width:3;stroke-linecap:round}
+svg.sch .dot{fill:var(--ink)}
+svg.sch .hit{fill:transparent}
+svg.sch .live{fill:#eaf7ee}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end;margin-top:6px}
+.tglw{display:inline-flex;align-items:center;gap:5px;background:none;border:0;padding:0}
+.tglw .z{font:700 14px var(--mono);opacity:.5}.tglw:not(.on) .z:first-child{opacity:1}.tglw.on .z.o{opacity:1}
+.tgl{width:44px;height:24px;border-radius:12px;background:#111;position:relative;display:block;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)}
+.tgl::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:linear-gradient(160deg,#fafaf4,#aeaea2);box-shadow:0 2px 0 #555,0 3px 3px rgba(0,0,0,.4);transition:transform .12s}
+.tglw.on .tgl{background:#1f9d4a}
+.tglw.on .tgl::after{transform:translateX(20px)}
+.pled{width:12px;height:12px;border-radius:50%;background:#2d3a1c;border:1px solid #111;display:inline-block}
+.pled.on{background:#46ee70;box-shadow:0 0 8px #46ee70}
+canvas{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#f3f6f9;display:block}
+.q{font-family:"Times New Roman","STIX Two Text",Georgia,serif;font-size:1.1em;white-space:nowrap}
+.q i{font-style:italic}.q sub{font-style:normal;font-size:.72em;vertical-align:baseline;position:relative;top:.3em;line-height:0}
+.side{align-self:start}
+@media (min-width:981px){.side{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}}
+.pz{color:var(--bad);font:700 13px var(--mono);letter-spacing:.08em}
+.tt{font-size:13px;margin:4px 0 0;font-weight:600}
+.readout{font:600 15px var(--mono)}
+/* таблиці */
+table{border-collapse:collapse;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:center}
+th{background:var(--board);font-weight:600}
+tr.cur td{background:var(--accent-soft)}
+/* осцилограф + компактна таблиця істинності поруч */
+.mm{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.lcd{min-width:118px;padding:6px 10px;border-radius:6px;background:#c9d8b6;color:#1d2a14;font:700 26px var(--mono);text-align:right;box-shadow:inset 0 1px 4px #0004}.lcd small{font-size:13px;margin-left:6px}
+.mmc{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;flex:1 1 300px}.mmc .note{flex:1 1 100%}.mmc label{display:flex;gap:6px;align-items:center}.mmc select{padding:2px 4px}.mmc .note{margin:0}
+.pr{display:inline-block;width:10px;height:10px;border-radius:50%;background:#111}.pr.r{background:#d62828}
+svg.sch .tp{cursor:pointer}svg.sch .tp:hover circle:last-child{stroke:var(--accent)}
+.okm{color:#127a3a;font-weight:700}.nom{color:#b3261e;font-weight:700}
+.cg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:1000px){.cg{grid-template-columns:minmax(0,1fr)}}
+.scrow{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.scl{flex:1 1 380px;min-width:0}.sct{flex:0 0 auto;max-width:100%}
+.sct .tt{margin:0 0 4px;font-size:14px}.sct table{font-size:12.5px}.sct th,.sct td{padding:2px 6px!important;text-align:center;line-height:1.15}.sct .seg button{line-height:1.2;min-width:0}
+.sct .seg button{padding:1px 7px!important;font-size:12px}.sct .grp>b{display:none}.sct .info{font-size:12.5px;max-width:170px;margin:0}
+.sct .row{gap:4px}.sct .lbl{font-size:12.5px}
+tr.cr{cursor:pointer}tr.cr:hover td{background:#f1f5f9}tr.cur:hover td{background:var(--accent-soft)}
+.tabs td button{cursor:pointer}
+td button.cmb{border:0;background:none;font-family:var(--mono);cursor:pointer;text-decoration:underline dotted}
+.tabs{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.tabs th,.tabs td{padding:2px 6px}
+.tabs .seg button{padding:3px 10px}
+.shot img{max-width:100%;border:1px solid var(--line);border-radius:8px}
+textarea{width:100%;height:90px;font:12px var(--mono)}
+.jwrap{max-height:260px;overflow:auto}
+</style>
+</head>
+<body>
+<main>
+<div class="wrap">
+<div class="top">
+  <div><span class="lr">Лабораторна робота №5</span> <h1 style="display:inline;margin-left:8px">Логічні схеми на тунельних діодах</h1></div>
+  <div class="row"><button class="btn" id="btnReset" data-a="reset">Почати спочатку</button></div>
+</div>
+
+<section class="card" id="task"></section>
+
+<details class="card" id="help">
+  <summary>Шпаргалка</summary>
+  <div class="wrap" style="gap:6px">
+    <p><b>Тунельний діод.</b> Його ВАХ має спадну ділянку (від піка Iп, Uп до западини Iв, Uв). Тому пряма навантаження перетинає ВАХ у трьох точках; стійкі два стани: <b>нижній</b> (мала напруга, «0») і <b>верхній</b> (велика напруга, «1»). Струм у вузлі: Iн (через Rн) плюс струми від входів, що стоять в «1».</p>
+    <p><b>Як перемикається схема.</b> Якщо сума струмів Iн + n·I_R більша за Iп, нижнього стійкого стану більше нема, і діод перемикається у верхній. Схема «АБО»: досить одного входу (I_R + Iн &gt; Iп). Схема «І»: потрібні всі три (3·I_R + Iн &gt; Iп, але 2·I_R + Iн &lt; Iп).</p>
+    <p><b>Пам'ять.</b> Після перемикання у верхній стан схема лишається в ньому, навіть коли входи повернули в «0», доти, доки її не вимкнуть. Тому <b>перед кожною новою комбінацією схему вимикають</b>, виставляють комбінацію й вмикають знову (п. 3–6 методички).</p>
+    <p><b>Рівні на осцилографі.</b> Низький рівень (близько 0,05–0,15 В) – логічний «0», високий (близько 0,6–0,9 В) – логічний «1». На осцилографі чотири канали: входи x1, x2, x3 (0 або U«1») і вихід, шкала 0,5 В/под. Світлодіод HL на виході світиться, коли на виході логічна «1».</p>
+    <p><b>Розрахунок (методика).</b> 1) Iн &lt; Iп (оберіть), Rн = Uжив / Iн. 2) «АБО»: I_R &gt; Iп − Iн. «І»: (Iп − Iн)/3 &lt; I_R &lt; (Iп − Iн)/2. 3) R = U«1» / I_R (три однакові опори). Опори вводяться в омах, струми в міліамперах.</p>
+    <p class="note">Припущення методики: Iн = Uжив/Rн і I_R = U«1»/R вважаються сталими (падіння напруги на діоді не враховується). Тому симулятор перемикає схему за сумою струмів, а напругу на виході знаходить перетином ВАХ із прямою навантаження.</p>
+  </div>
+</details>
+
+<section class="card" id="progress"></section>
+
+<div class="cols">
+  <section class="card" id="stand"></section>
+  <div class="wrap side">
+    <section class="card" id="scope"></section>
+  </div>
+</div>
+<section class="card" id="calc"></section>
+<section class="card" id="journal"></section>
+</div>
+</main>
+
+<script src="../../site.js"></script>
+<script src="config.js"></script>
+<script src="../settings.js"></script>
+<script id="model">
+var M = (function(){
+  /* ВАХ тунельного діода, I у мА, U у В. Задається п'ятьма точками з методички: (Uп,Iп) – пік, (Uв,Iв) – западина, Uр – напруга розчину (I = Iп). */
+  function iv(d, U){
+    if (U <= 0) return 0;
+    if (U <= d.up) return d.ip * Math.sin(Math.PI * U / (2 * d.up));
+    if (U <= d.uv) return d.iv + (d.ip - d.iv) * (1 + Math.cos(Math.PI * (U - d.up) / (d.uv - d.up))) / 2;
+    return d.iv * Math.exp((U - d.uv) * Math.log(d.ip / d.iv) / (d.ur - d.uv));
+  }
+  function bis(f, a, b){ var fa = f(a), i, m; for (i = 0; i < 60; i++){ m = (a + b) / 2; var fm = f(m); if ((fa < 0) === (fm < 0)){ a = m; fa = fm; } else b = m; } return (a + b) / 2; }
+  /* Схема: { d: діод, uz, u1 (В), rn (Ом), r:[r1,r2,r3] (Ом) }, входи in:[0|1,0|1,0|1].
+     Прямі навантаження: I(U) = (Uжив − U)/Rн + Σ (U«1» − U)/R по входах у «1». Діод лишається в нижньому стані, поки пряма
+     навантаження перетинає перший (висхідний) відрізок ВАХ, тобто поки в точці піку U = Uп вона нижча за Iп. Верхній стан
+     з'являється, коли пряма проходить вище піку: I(Uп) > Iп (орієнтовно Iн + n·I_R > Iп, але з урахуванням спаду на діоді). */
+  function cur(c, inp){
+    var s = c.uz / c.rn * 1000, i; for (i = 0; i < 3; i++) if (inp[i]) s += c.u1 / c.r[i] * 1000; return s;
+  }
+  /* Напруга на діоді в нижньому (lo) або верхньому (hi) стані: перетин ВАХ з прямою навантаження. */
+  function load(c, inp, U){ var s = (c.uz - U) / c.rn * 1000, i; for (i = 0; i < 3; i++) if (inp[i]) s += (c.u1 - U) / c.r[i] * 1000; return s; }
+  function uout(c, inp, st){
+    var d = c.d;
+    if (st === 'lo') return bis(function(U){ return iv(d, U) - load(c, inp, U); }, 0, d.up);
+    var lo = d.uv, hi = Math.max(c.uz, c.u1, d.ur) + 0.5, f = function(U){ return iv(d, U) - load(c, inp, U); };
+    if (f(lo) >= 0) return lo; return bis(f, lo, hi);
+  }
+  /* Увімкнення схеми: починається з нижнього стану, змінюється лише коли сума струмів > Iп. */
+  function powerOn(c, inp){ return load(c, inp, c.d.up) > c.d.ip ? 'hi' : 'lo'; } /* нижній стан зникає, коли пряма навантаження проходить вище піку ВАХ */
+  /* Зміна входів при увімкненій схемі: пам'ять. */
+  function change(c, inp, st){
+    if (st === 'lo' && load(c, inp, c.d.up) > c.d.ip) return 'hi';
+    if (st === 'hi' && load(c, inp, c.d.uv) < c.d.iv) return 'lo';
+    return st;
+  }
+  function expected(c){ var r = [], k, inp; for (k = 0; k < 8; k++){ inp = [(k >> 2) & 1, (k >> 1) & 1, k & 1]; r.push(powerOn(c, inp) === 'hi' ? 1 : 0); } return r; }
+  function fnName(arr){
+    var and = [0,0,0,0,0,0,0,1].join(), or = [0,1,1,1,1,1,1,1].join(), s = arr.join();
+    return s === and ? 'І' : s === or ? 'АБО' : null;
+  }
+  function mk(d, uz, u1, rn, r){ return { d:d, uz:uz, u1:u1, rn:rn, r:[r, r, r] }; }
+  return { iv:iv, cur:cur, uout:uout, powerOn:powerOn, change:change, expected:expected, fnName:fnName, mk:mk, load:load };
+})();
+if (typeof module !== 'undefined') module.exports = M;
+</script>
+<script>
+(function(){
+  var CFG = window.CONFIG_FALLBACK || {}, SETTINGS = window.SETTINGS || { script_url:'' };
+  var DEBUG = /[?&]debug=1/.test(location.search), KEY = 'fpoi_lab5_v1';
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function f(n, k){ return (Math.round(n * Math.pow(10, k)) / Math.pow(10, k)).toString().replace('.', ','); }
+  function num(s){ var v = parseFloat(String(s).replace(',', '.').replace(/\s/g, '')); return isFinite(v) ? v : NaN; }
+  function dcfg(n){ var d = CFG.diodes[n] || CFG.diodes['АІ301В']; return { ip:d.ip, up:d.up, iv:d.iv, uv:d.uv, ur:d.ur }; }
+  function toStudents(groups, variants){
+    var vm = {}, out = []; (variants || []).forEach(function(v){ vm[String(v.variant)] = v; });
+    Object.keys(groups || {}).forEach(function(g){ groups[g].forEach(function(s){ var v = vm[String(s.variant)]; if (!v) return;
+      out.push({ id:g + '|' + s.name, group:g, name:s.name, variant:s.variant, diode:v.diode, func:v.func, uz:+v.uz, u1:+v.u1, sa:(v.scheme_a || ((+v.variant) % 2 ? 'І' : 'АБО')) }); }); });
+    return out;
+  }
+  var DEMO = toStudents(CFG.demo_groups, CFG.demo_variants);
+  function newCalc(){ return { Uz:'', U1:'', A:{ In:'', Rn:'', IR:'', R:'' }, B:{ In:'', Rn:'', IR:'', R:'' } }; }
+  var UI = { journal:[], flags:{}, students:DEMO, demo:true, loadMsg:'', loading:false, group:'', student:null, diag:null, shots:{}, sim:null,
+    calc:newCalc() };
+  var S = { conn:'', vin:false, osc:false, on:false, inp:[0,0,0], st:null, mm:{ r:'', b:'' }, tabs:{ A:[null,null,null,null,null,null,null,null], B:[null,null,null,null,null,null,null,null] }, fn:{ A:'', B:'' } };
+  var hist = [[], [], [], []];
+  try { var raw = localStorage.getItem(KEY); if (raw){ var o = JSON.parse(raw); if (o){ if (o.S) S = o.S; UI.journal = o.journal || []; UI.flags = o.flags || {}; UI.calc = o.calc ? (o.calc.A ? o.calc : { Uz:o.calc.Uz || '', U1:o.calc.U1 || '', A:{ In:o.calc.In || '', Rn:o.calc.Rn || '', IR:o.calc.IR || '', R:o.calc.R || '' }, B:newCalc().B }) : UI.calc; UI.student = o.student || null; UI.group = o.group || ''; } } } catch(e){}
+  S.on = false; S.st = null; S.vin = false; S.osc = false;
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify({ S:S, journal:UI.journal.slice(-400), flags:UI.flags, calc:UI.calc, student:UI.student, group:UI.group })); } catch(e){} }
+
+  /* ---------- модель стенда ---------- */
+  function funcFor(sc){ var V = UI.student, a = V ? V.sa : (CFG.stand.default_a || 'І'); return sc === 'A' ? a : (a === 'І' ? 'АБО' : 'І'); }
+  /* стенд налаштований на варіант студента: його діод, Uжив, U«1» і номінали Rн, R (еталонний розрахунок за методикою) */
+  function volts(){ var V = UI.student; return V ? { uz:V.uz, u1:V.u1 } : { uz:CFG.stand.uz, u1:CFG.stand.u1 }; }
+  var E24 = [1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1];
+  function e24near(x){ var e = Math.pow(10, Math.floor(Math.log(x) / Math.LN10)), m = x / e, best = 10, i; for (i = 0; i < E24.length; i++){ if (Math.abs(E24[i] - m) < Math.abs(best - m)) best = E24[i]; } if (Math.abs(10 - m) < Math.abs(best - m)) best = 10; return Math.round(best * e * 1000) / 1000; }
+  function isE24(x){ return x > 0 && Math.abs(e24near(x) - x) <= 1e-6 * x + 1e-9; }
+  function refDesign(d, uz, u1, fn){
+    var kIn = [0.4, 0.3, 0.5, 0.2, 0.6, 0.35, 0.45, 0.25, 0.55, 0.15, 0.65, 0.7], Rs = [], q, k, e, In, rn, good, pick;
+    for (e = 1; e <= 5; e++) E24.forEach(function(v){ Rs.push(Math.round(v * Math.pow(10, e) * 1000) / 1000); });
+    for (q = 0; q < kIn.length; q++){
+      In = kIn[q] * d.ip; rn = e24near(uz / In * 1000); good = [];
+      Rs.forEach(function(R){ var IR = u1 / R * 1000, c = M.mk(d, uz, u1, rn, R);
+        if (M.fnName(M.expected(c)) === fn && (fn === 'І' ? 3 * IR + In > d.ip && 2 * IR + In < d.ip : IR + In > d.ip)) good.push({ R:R, IR:IR }); });
+      if (good.length){ good.sort(function(a, b){ return a.IR - b.IR; }); pick = good[Math.floor(good.length / 2)];
+        if (fn !== 'І'){ var want = 1.2 * good[0].IR; pick = good.filter(function(t){ return t.IR >= want; })[0] || good[good.length - 1]; }
+        return { In:In, rn:rn, r:pick.R }; }
+    }
+    In = 0.4 * d.ip; return { In:In, rn:e24near(uz / In * 1000), r:e24near(u1 / (fn === 'І' ? (d.ip - In) / 2.4 : 1.17 * (d.ip - In)) * 1000) };
+  }
+  /* стенд збирається за розрахунком студента: його Rн і R для кожної схеми; без обраного студента – типові номінали стенда */
+  function built(sc){ return !UI.student || ['A', 'B'].every(function(x){ return num(UI.calc[x].Rn) > 0 && num(UI.calc[x].R) > 0; }); }
+  function standC(sc){ var V = UI.student, s = CFG.stand, fn = funcFor(sc), x;
+    if (V){ if (!built(sc)) return null; return M.mk(dcfg(V.diode), V.uz, V.u1, num(UI.calc[sc].Rn), num(UI.calc[sc].R)); }
+    x = fn === 'І' ? s.and : s.or; return M.mk(dcfg(s.diode), s.uz, s.u1, x.rn, x.r); }
+  /* мультиметр: напруги вузлів (з невеликою похибкою, різною для кожного варіанта) */
+  var TP = { uz:{ n:'Джерело Uжив (плюс)', x:92, y:40 }, u1:{ n:'Джерело Uвх (плюс, рівень «1»)', x:92, y:105 }, out:{ n:'Вихід схеми', x:272, y:158 }, gnd:{ n:'Нуль (спільний мінус)', x:92, y:316 } };
+  function mmS(){ return S.mm || (S.mm = { r:'', b:'' }); }
+  function noise(k){ var V = UI.student, q = ((V ? V.variant : 7) * 13 + k * 29) * 7919; return ((q % 21) - 10) / 1000; }
+  function nodeV(p){ var en = S.vin, v = volts();
+    if (p === 'gnd') return 0; if (!en) return 0;
+    if (p === 'uz') return v.uz * (1 + noise(1)); if (p === 'u1') return v.u1 * (1 + noise(2));
+    if (p === 'x1' || p === 'x2' || p === 'x3') return S.inp[+p.charAt(1) - 1] * v.u1 * (1 + noise(2));
+    if (p === 'out') return vnode(); return 0; }
+  function mmText(){ var m = mmS(); if (!m.r || !m.b) return '– – –'; var d = nodeV(m.r) - nodeV(m.b); return (d < 0 ? '−' : '') + Math.abs(d).toFixed(3).replace('.', ','); }
+  function live(){ return !!(S.conn && S.vin && S.on && standC(S.conn)); }
+  function vnode(){ return live() ? M.uout(standC(S.conn), S.inp, S.st) : 0; } /* схему вимкнено – на виході немає сигналу */
+  function level(){ return live() ? (S.st === 'hi' ? 1 : 0) : null; }
+  function vals(){ var u = S.vin ? volts().u1 : 0; return [S.inp[0] * u, S.inp[1] * u, S.inp[2] * u, vnode()]; }
+  function pushV(prev){ var t = Date.now(), nv = vals(); for (var ch = 0; ch < 4; ch++){ hist[ch].push({ t:t, v:prev[ch] }); hist[ch].push({ t:t + (ch < 3 ? 8 : 90), v:nv[ch] }); hist[ch] = hist[ch].filter(function(p){ return p.t > t - 60000; }); } }
+  function recompute(prevV){
+    S.st = live() ? (S.st && S.st !== 'x' ? S.st : M.powerOn(standC(S.conn), S.inp)) : null;
+  }
+  function jadd(act){
+    var d = new Date(), v = vnode(), L = level();
+    UI.journal.push({ n:UI.journal.length + 1, t:('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+':'+('0'+d.getSeconds()).slice(-2),
+      sc:S.conn || '–', act:act, inp:S.inp.join(''), u:live() ? f(v, 3) : '–', lv:L === null ? '–' : L });
+  }
+  function inpStr(){ return S.inp.join(''); }
+
+  /* ---------- стан після дій ---------- */
+  function setLive(act, prevV, forceNew){
+    var was = S.st;
+    if (forceNew){ S.st = live() ? M.powerOn(standC(S.conn), S.inp) : null; }
+    pushV(prevV); save();
+    if (act) jadd(act);
+  }
+  function togVin(){ var pv = vals(); S.vin = !S.vin; S.st = live() ? M.powerOn(standC(S.conn), S.inp) : null; setLive('Джерела живлення: ' + (S.vin ? 'увімкнено' : 'вимкнено'), pv); }
+  function togOsc(){ S.osc = !S.osc; save(); jadd('Осцилограф: ' + (S.osc ? 'увімкнено' : 'вимкнено')); }
+  function togOn(){ var pv = vals(); S.on = !S.on; S.st = live() ? M.powerOn(standC(S.conn), S.inp) : null; setLive('Схема ' + (S.on ? 'увімкнена' : 'вимкнена'), pv); }
+  function setConn(c){ if (S.on) return; if (c && !built(c)){ UI.standMsg = 'Стенд працює, коли пораховано обидві схеми: введіть Rн і R для «І» та «АБО» у розділі «Розрахунок».'; return; } UI.standMsg = ''; var pv = vals(); S.conn = c; S.st = null; setLive(c ? 'Підключено до схеми ' + c : 'Відключено від схеми', pv); }
+  function setInp(a){
+    var pv = vals(), old = S.st; S.inp = a;
+    if (live()) S.st = M.change(standC(S.conn), S.inp, S.st);
+    pushV(pv); save(); if (live()) jadd('Входи ' + inpStr());
+  }
+  function sendStatus(){}  /* визначено нижче */
+  function resetTabs(){ S.conn = ''; S.tabs = { A:[null,null,null,null,null,null,null,null], B:[null,null,null,null,null,null,null,null] }; S.fn = { A:'', B:'' }; S.on = false; S.st = null; hist = [[], [], [], []]; }
+
+  /* ---------- перевірка таблиць і розрахунку ---------- */
+  function rowsOf(sc){ var c = standC(sc); return c ? M.expected(c) : null; }
+  function tabState(sc){
+    var t = S.tabs[sc], e = rowsOf(sc), full = true, bad = [], k; if (!e) return { full:false, bad:[], ok:false, e:null };
+    for (k = 0; k < 8; k++){ if (t[k] === null) full = false; else if (t[k] !== e[k]) bad.push(k); }
+    return { full:full, bad:bad, ok:full && !bad.length, e:e };
+  }
+  function bits3(k){ return [(k >> 2) & 1, (k >> 1) & 1, k & 1]; }
+  function fnExpect(sc){ var e = rowsOf(sc); return e ? M.fnName(e) : ''; }
+  function updateFlags(){
+    UI.flags.tabA = tabState('A').ok; UI.flags.tabB = tabState('B').ok;
+    UI.flags.fnA = S.fn.A === fnExpect('A'); UI.flags.fnB = S.fn.B === fnExpect('B');
+  }
+  function cget(sc, k){ return num(UI.calc[sc][k]); }
+  function calcInfo(){
+    var V = UI.student; if (!V) return null;
+    var d = dcfg(V.diode), Uz = num(UI.calc.Uz), U1 = num(UI.calc.U1), tol = (CFG.tol_pct || 5) / 100, F = {}, okAll = true;
+    function set(key, ok, t){ F[key] = { ok:ok, t:ok ? '' : t }; if (!ok) okAll = false; }
+    var E = 'Заповніть поле числом.';
+    if (!(Uz > 0)) set('Uz', false, E); else if (Math.abs(Uz - V.uz) <= tol * V.uz) set('Uz', true); else set('Uz', false, 'Uжив не збігається з вимірюванням: увімкніть стенд і виміряйте мультиметром напругу між верхньою шиною та загальним проводом.');
+    if (!(U1 > 0)) set('U1', false, E); else if (Math.abs(U1 - V.u1) <= tol * V.u1) set('U1', true); else set('U1', false, 'U«1» не збігається з вимірюванням: виміряйте мультиметром напругу між вхідною шиною та загальним проводом.');
+    ['A', 'B'].forEach(function(sc){
+      var fn = funcFor(sc), In = cget(sc, 'In'), Rn = cget(sc, 'Rn'), IR = cget(sc, 'IR'), R = cget(sc, 'R'), k = function(x){ return sc + '.' + x; };
+      if (!(In > 0)) set(k('In'), false, E); else if (In < d.ip) set(k('In'), true); else set(k('In'), false, 'Iн має бути меншим за Iп = ' + f(d.ip, 3) + ' мА.');
+      if (!(Rn > 0)) set(k('Rn'), false, E);
+      else if (!(Uz > 0) || !(In > 0)) set(k('Rn'), false, 'Rн = Uжив / Iн: спершу заповніть Uжив та Iн.');
+      else { var rn0 = Uz / In * 1000; if (Math.abs(Rn - rn0) <= tol * rn0){ if (isE24(Rn)) set(k('Rn'), true); else set(k('Rn'), false, 'Rн = ' + f(rn0, 0) + ' Ом – такого резистора немає: оберіть найближчий номінал із ряду E24.'); } else set(k('Rn'), false, 'Rн не збігається з Uжив / Iн = ' + f(Uz, 2) + ' В / ' + f(In, 3) + ' мА = ' + f(rn0, 0) + ' Ом' + (Rn < 5 ? ' (опір вводьте в омах)' : '') + '.'); }
+      if (!(IR > 0)) set(k('IR'), false, E);
+      else if (!(In > 0)) set(k('IR'), false, 'Спершу заповніть Iн.');
+      else if (fn === 'АБО'){ if (IR + In > d.ip) set(k('IR'), true); else set(k('IR'), false, 'Для «АБО» потрібно I_R + Iн > Iп, тобто I_R > ' + f(d.ip - In, 3) + ' мА.'); }
+      else {
+        if (3 * IR + In <= d.ip) set(k('IR'), false, 'Для «І» потрібно 3·I_R + Iн > Iп, тобто I_R > ' + f((d.ip - In) / 3, 3) + ' мА.');
+        else if (2 * IR + In >= d.ip) set(k('IR'), false, 'Для «І» потрібно 2·I_R + Iн < Iп, тобто I_R < ' + f((d.ip - In) / 2, 3) + ' мА.');
+        else set(k('IR'), true);
+      }
+      if (!(R > 0)) set(k('R'), false, E);
+      else if (!(U1 > 0) || !(IR > 0)) set(k('R'), false, 'R = U«1» / I_R: спершу заповніть U«1» та I_R.');
+      else { var r0 = U1 / IR * 1000; if (Math.abs(R - r0) <= tol * r0){ if (isE24(R)) set(k('R'), true); else set(k('R'), false, 'R = ' + f(r0, 0) + ' Ом – такого резистора немає: оберіть найближчий номінал із ряду E24.'); } else set(k('R'), false, 'R не збігається з U«1» / I_R = ' + f(U1, 2) + ' В / ' + f(IR, 3) + ' мА = ' + f(r0, 0) + ' Ом' + (R < 5 ? ' (опір вводьте в омах)' : '') + '.'); }
+    });
+    var okA = ['In', 'Rn', 'IR', 'R'].every(function(x){ return F['A.' + x].ok; }), okB = ['In', 'Rn', 'IR', 'R'].every(function(x){ return F['B.' + x].ok; });
+    return { ok:okAll, f:F, okA:okA && F.Uz.ok && F.U1.ok, okB:okB && F.Uz.ok && F.U1.ok };
+  }
+  function simOne(sc){
+    var V = UI.student, Rn = cget(sc, 'Rn'), R = cget(sc, 'R'); if (!(Rn > 0) || !(R > 0)) return { err:'Схема «' + funcFor(sc) + '»: спершу введіть Rн і R у розрахунок.' };
+    var c = M.mk(dcfg(V.diode), V.uz, V.u1, Rn, R), rows = [], k, e = M.expected(c);
+    for (k = 0; k < 8; k++){ var inp = bits3(k), st = M.powerOn(c, inp); rows.push({ k:k, inp:inp, I:M.cur(c, inp), hi:st === 'hi', u:M.uout(c, inp, st) }); }
+    var fn = M.fnName(e), want = funcFor(sc);
+    return { c:c, rows:rows, fn:fn, want:want, good:fn === want };
+  }
+  function runSim(){
+    var V = UI.student; if (!V || !calcInfo()) return null;
+    var a = simOne('A'), b = simOne('B');
+    return { A:a, B:b, err:(a.err || b.err || ''), good:!!(a.good && b.good) };
+  }
+
+  /* ---------- відображення ---------- */
+
+  /* ---------- позначення величин: курсив із індексами, шрифт із засічками ---------- */
+  var SYMRE = /(?<![A-Za-zА-Яа-яІіЇїЄєҐґ0-9_])(Uвих|Uвх|Uжив|U«1»|Uп|Uв|Uр|Iн|Iп|Iв|I_R|Rн|R[123]|x[123]|R|y|n|[IU](?=,))(?![A-Za-zА-Яа-яІіЇїЄєҐґ_])/g;
+  var SYMMAP = { 'Uвих':['U','вих'], 'Uвх':['U','вх'], 'Uжив':['U','жив'], 'U«1»':['U','«1»'], 'Uп':['U','п'], 'Uв':['U','в'], 'Uр':['U','р'], 'Iн':['I','н'], 'Iп':['I','п'], 'Iв':['I','в'], 'I_R':['I','R*'], 'Rн':['R','н'], 'R1':['R','1'], 'R2':['R','2'], 'R3':['R','3'], 'x1':['x','1'], 'x2':['x','2'], 'x3':['x','3'] };
+  function symTok(str){
+    var out = [], last = 0, m; SYMRE.lastIndex = 0;
+    while ((m = SYMRE.exec(str))){
+      if (m.index > last) out.push({ t:str.slice(last, m.index) });
+      var d = SYMMAP[m[1]] || [m[1], '']; out.push({ b:d[0], sub:d[1] }); last = m.index + m[1].length;
+    }
+    if (last < str.length) out.push({ t:str.slice(last) });
+    return out;
+  }
+  function subHtml(x){ return x === 'R*' ? '<i>R</i>' : x; }
+  function symHtml(plain){
+    return symTok(plain).map(function(k){ return k.t !== undefined ? esc(k.t) : '<span class="q"><i>' + k.b + '</i>' + (k.sub ? '<sub>' + subHtml(k.sub) + '</sub>' : '') + '</span>'; }).join('');
+  }
+  var SKIP = { SCRIPT:1, STYLE:1, TEXTAREA:1, INPUT:1, OPTION:1, SELECT:1, CANVAS:1, TITLE:1 };
+  function fmtDom(root){
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), nodes = [], n;
+    while ((n = w.nextNode())) nodes.push(n);
+    nodes.forEach(function(t){
+      var p = t.parentNode, v = t.nodeValue; if (!p || !v) return;
+      if (SKIP[p.nodeName.toUpperCase()] || (p.closest && p.closest('.q, .z, textarea, title'))) return;
+      var tk = symTok(v); if (tk.length === 1 && tk[0].t !== undefined) return;
+      var svg = p.namespaceURI === 'http://www.w3.org/2000/svg', frag = document.createDocumentFragment(), lower = false;
+      if (svg){
+        tk.forEach(function(k){
+          function mk(txt, attrs){ var e = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); e.textContent = txt; Object.keys(attrs || {}).forEach(function(a){ e.setAttribute(a, attrs[a]); }); return e; }
+          if (k.t !== undefined){ frag.appendChild(mk(k.t, lower ? { dy:'-0.28em' } : {})); lower = false; return; }
+          frag.appendChild(mk(k.b, Object.assign({ 'font-style':'italic', 'font-family':'Times New Roman, serif' }, lower ? { dy:'-0.28em' } : {})));
+          lower = false;
+          if (k.sub){ frag.appendChild(mk(k.sub === 'R*' ? 'R' : k.sub, { dy:'0.28em', 'font-size':'78%', 'font-family':'Times New Roman, serif', 'font-style':k.sub === 'R*' ? 'italic' : 'normal' })); lower = true; }
+        });
+        if (lower) frag.appendChild((function(){ var e = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); e.setAttribute('dy', '-0.28em'); e.textContent = '​'; return e; })());
+      } else {
+        var tpl = document.createElement('template'); tpl.innerHTML = symHtml(v); frag = tpl.content;
+      }
+      p.replaceChild(frag, t);
+    });
+  }
+  /* текст із величинами на canvas: g.font задає розмір, align – left/right/center */
+  function qtxt(g, str, x, y, align, size, color){
+    size = size || 12; var tk = symTok(str), runs = [], i, w = 0, k;
+    tk.forEach(function(k){
+      if (k.t !== undefined){ runs.push({ s:k.t, f:(k.f || size) + 'px ' + (g.__plain || 'sans-serif'), dy:0, plain:true }); return; }
+      runs.push({ s:k.b, f:'italic ' + size * 1.08 + 'px "Times New Roman", serif', dy:0 });
+      if (k.sub) runs.push({ s:k.sub === 'R*' ? 'R' : k.sub, f:(k.sub === 'R*' ? 'italic ' : '') + size * 0.86 + 'px "Times New Roman", serif', dy:size * 0.28 });
+    });
+    runs.forEach(function(r){ g.font = r.f; r.w = g.measureText(r.s).width; w += r.w; });
+    var cx = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x, sa = g.textAlign, sf = g.fillStyle;
+    g.textAlign = 'left'; if (color) g.fillStyle = color;
+    runs.forEach(function(r){ g.font = r.f; g.fillText(r.s, cx, y + r.dy); cx += r.w; });
+    g.textAlign = sa; g.fillStyle = sf;
+  }
+  function varText(V){ var d = dcfg(V.diode);
+    return '<div class="vbox"><b>Варіант ' + V.variant + '.</b> Діод ' + esc(V.diode) + ' (Iп = ' + f(d.ip, 3) + ' мА, Uп = ' + f(d.up, 2) + ' В, Iв = ' + f(d.iv, 3) + ' мА, Uв = ' + f(d.uv, 2) + ' В, Uр = ' + f(d.ur, 2) + ' В). Спершу виміряйте Uжив і U«1» на стенді та виконайте розрахунок для «І» та «АБО»; після цього стенд збереться за вашими Rн і R. Яка зі схем стенда A чи B реалізує «І», а яка «АБО», визначите за таблицями істинності. Напруги Uжив і U«1» виміряйте мультиметром на стенді (стенд налаштований на ваш варіант).</div>'; }
+  function renderTask(){
+    var h = '', groups = [];
+    UI.students.forEach(function(s){ if (groups.indexOf(s.group) < 0) groups.push(s.group); });
+    if (groups.indexOf(UI.group) < 0) UI.group = groups.length === 1 ? groups[0] : '';
+    h += '<div class="row"><div class="grp"><label class="lbl" for="selGroup">Група</label><select id="selGroup"' + (UI.loading ? ' disabled' : '') + '><option value="">– оберіть –</option>' + groups.map(function(g){ return '<option' + (g === UI.group ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></div>';
+    h += '<div class="grp"><label class="lbl" for="selStudent">Студент</label><select id="selStudent"' + (UI.group && !UI.loading ? '' : ' disabled') + '><option value="">– оберіть себе –</option>' + UI.students.filter(function(s){ return s.group === UI.group; }).map(function(s){ return '<option value="' + esc(s.id) + '"' + (UI.student && UI.student.id === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></div></div>';
+    if (UI.loading) h += '<div class="ldg" role="status"><i class="spin"></i>Завантаження списку студентів…</div>';
+    var V = UI.student;
+    if (V) h += '<div class="vbox"><b>Ваш варіант: ' + V.variant + '.</b> Порядок: виміряти Uжив і U«1», виконати розрахунок («Розрахунок» нижче), після цього дослідити зібрану за ним схему на стенді.</div>';
+    if (UI.demo && UI.loadMsg) h += '<div class="demo">' + esc(UI.loadMsg) + '</div>'; else if (UI.loadMsg) h += '<div class="demo">' + esc(UI.loadMsg) + '</div>';
+    h += '<p class="note">' + (V ? 'Спершу виміряйте Uжив і U«1» мультиметром (джерела мають бути ввімкнені), виконайте розрахунок за своїм варіантом, а потім досліджуйте на стенді схеми A і B, зібрані за вашими Rн і R. Наведіть курсор на елементи, щоб побачити підказки.' : 'Оберіть групу й себе у списку, щоб отримати варіант розрахункового завдання. Без вибору студента стенд має типові номінали (схеми A і B).') + '</p>';
+    $('task').innerHTML = h;
+  }
+  var STEPS = [
+    { k:'calc', t:'Розрахунок для вашого варіанта', h:'Uжив і U«1» виміряйте мультиметром на стенді (увімкніть джерела); Iн, Rн, I_R, R для «І» та «АБО» – за методикою; кнопка «Перевірити розрахунок» у розділі «Розрахунок» нижче.' },
+    { k:'tabA', t:'Схема A: таблиця істинності', h:'Стенд зібрано за вашим розрахунком. Джерела (2) і осцилограф ON, підключіть до A, входи 0. Увімкніть схему, виставте комбінацію, прочитайте рівень, вимкніть схему.' },
+    { k:'tabB', t:'Схема B: таблиця істинності', h:'Відключіть від A (схема вимкнена) і підключіть до B. Те саме для всіх 8 комбінацій.' },
+    { k:'fn', t:'Логічні функції схем A і B визначені', h:'За таблицями: що робить кожна схема – «І» чи «АБО».' }
+  ];
+  function stepDone(k){ var F = UI.flags; return k === 'fn' ? !!(F.fnA && F.fnB) : k === 'calc' ? !!(F.calc && F.sim) : !!F[k]; }
+  function modeLine(){
+    var t = [];
+    t.push(S.conn ? 'підключено до схеми ' + S.conn : 'схему не підключено');
+    t.push('джерела ' + (S.vin ? 'ON' : 'OFF')); t.push('осцилограф ' + (S.osc ? 'ON' : 'OFF')); t.push('схема ' + (S.on ? 'ON' : 'OFF')); t.push('входи x1 x2 x3 = ' + S.inp.join(' '));
+    return '<div class="mode">Зараз: <b>' + t.join(' · ') + '</b></div>';
+  }
+  function renderProgress(){
+    var V = UI.student, h = '<h2>Хід роботи</h2>' + (V ? '' : '<p class="note">Оберіть себе у списку вгорі (потрібно для розрахунку).</p>') + modeLine() + '<ul class="steps">';
+    STEPS.forEach(function(s, i){ h += '<li class="' + (stepDone(s.k) ? 'done' : '') + '"><span class="box"></span><span>' + (i + 1) + '. ' + s.t + '<small>' + s.h + '</small></span></li>'; });
+    h += '</ul><div class="row"><button class="btn pri" data-a="check" id="btnCheck">Перевірити мою роботу</button><span class="note">Підкаже, що не так.</span></div>';
+    if (UI.diag) h += '<div class="diag" role="status">' + UI.diag.map(function(x){ return '<div class="' + (x.i ? 'inf' : x.ok ? 'ok' : 'no') + '">' + esc(x.t) + '</div>'; }).join('') + '</div>';
+    $('progress').innerHTML = h;
+  }
+  function tgl(id, on, label, a, tip, dis){
+    return '<div class="grp"><span class="lbl">' + label + '</span><button type="button" id="' + id + '" class="tglw' + (on ? ' on' : '') + '" data-a="' + a + '" aria-pressed="' + on + '" aria-label="' + esc(tip) + '" title="' + esc(tip) + '"' + (dis ? ' disabled' : '') + '><b class="z">0</b><i class="tgl"></i><b class="z o">I</b></button></div>';
+  }
+  function schematic(){
+    var y0 = [72, 138, 204], SH = 40, i, h = '<svg class="sch" viewBox="0 0 430 330" style="max-width:380px;margin:0 auto" role="img" aria-label="Схема стенда: два джерела, три перемикачі входів, резистори R1–R3, навантаження Rн, вимикач схеми і тунельний діод">';
+    h += '<rect x="108" y="8" width="184" height="318" rx="4" fill="none" stroke="var(--ink)" stroke-dasharray="6 4" stroke-width="1.4"/>';
+    /* назва схеми – знизу, ліворуч від діода */
+    h += '<text x="118" y="302" style="font-weight:600;font-size:16px">' + (S.conn ? 'Схема ' + S.conn : 'Не підключено') + '</text>';
+    /* два горизонтальні джерела: Uжив (живлення Rн) і Uвх (рівень логічної «1»); спільний мінус зліва */
+    var pw = S.vin, hs = pw ? ' hi' : '', hd = (pw && S.on) ? ' hi' : '';
+    function src(cy, nm, ly, tip){ var st = 'stroke:' + (pw ? '#127a3a' : 'var(--ink)') + ';stroke-width:' + (pw ? 3 : 1.6);
+      return '<g><title>' + tip + '</title><circle cx="50" cy="' + cy + '" r="22" class="box' + (pw ? ' live' : '') + '" style="' + st + '"/><text x="40" y="' + (cy + 6) + '" text-anchor="middle" style="font-weight:700;font-size:17px">−</text><text x="60" y="' + (cy + 6) + '" text-anchor="middle" style="font-weight:700;font-size:17px">+</text><text x="50" y="' + ly + '" text-anchor="middle" style="font-weight:600;font-size:15px">' + nm + '</text></g>'; }
+    h += src(40, 'Uжив', 14, 'Джерело живлення Uжив (для Rн); вмикається перемикачем 2') + src(105, 'Uвх', 78, 'Джерело Uвх – рівень логічної «1» на входах; вмикається перемикачем 2');
+    h += '<path d="M72 40H272V46M72 105H130" class="w' + hs + '"/><path d="M28 40H12M28 105H12M12 40V316H330" class="w' + hs + '"/><circle cx="12" cy="105" r="3.5" class="dot"/><circle cx="130" cy="105" r="3.5" class="dot"/>';
+    /* вхідна шина й перемикачі входів */
+    h += '<path d="M130 72V204" class="w' + hs + '"/><circle cx="130" cy="138" r="3.5" class="dot"/>';
+    for (i = 0; i < 3; i++){
+      var y = y0[i], cy = y + 20, on = S.inp[i], ly = on ? y + 3 : y + SH - 3;
+      h += '<g class="sw" data-a="sw" data-i="' + i + '" role="button" tabindex="0" aria-label="Вхід x' + (i + 1) + ': ' + on + '" title="Вхід x' + (i + 1) + ' (зараз ' + on + ', клік – перемкнути 0/1)"><rect class="hit" x="124" y="' + (y - 12) + '" width="70" height="' + (SH + 32) + '"/>';
+      h += '<path d="M130 ' + y + 'H148" class="w' + hs + '"/><circle cx="148" cy="' + y + '" r="3.5" class="dot"/><text x="156" y="' + (y - 4) + '" style="font-weight:600;font-size:14px">1</text>';
+      h += '<circle cx="148" cy="' + (y + SH) + '" r="3.5" class="dot"/><path d="M148 ' + (y + SH) + 'V' + (y + SH + 8) + 'M141 ' + (y + SH + 8) + 'H155M143.5 ' + (y + SH + 12) + 'H152.5M146 ' + (y + SH + 16) + 'H150" class="w"/><text x="158" y="' + (y + SH + 6) + '" style="font-weight:600;font-size:14px">0</text>';
+      h += '<circle cx="184" cy="' + cy + '" r="3.5" class="dot"/><path class="lever" d="M184 ' + cy + 'L152 ' + ly + '"/></g>';
+      h += '<path d="M184 ' + cy + 'H200M256 ' + cy + 'H272" class="w' + (pw && on ? ' hi' : '') + '"/><rect x="200" y="' + (cy - 8) + '" width="56" height="16" class="box"/><text x="220" y="' + (cy - 12) + '" style="font-size:14px">R' + (i + 1) + '</text>';
+    }
+    /* Rн, вихідна шина */
+    h += '<rect x="263" y="46" width="18" height="30" class="box"/><text x="236" y="66" style="font-size:14px">Rн</text>';
+    h += '<path d="M272 76V246" class="w' + hs + '"/><circle cx="272" cy="92" r="3.5" class="dot"/><circle cx="272" cy="158" r="3.5" class="dot"/><circle cx="272" cy="224" r="3.5" class="dot"/>';
+    /* вимикач схеми (4) – між виходом і діодом */
+    h += '<g class="sw" data-a="on" role="button" tabindex="0" aria-label="Схема: ' + (S.on ? 'підключена' : 'відключена') + '" title="Вимикач схеми (4): підключає діод до навантаження. Клік – ' + (S.on ? 'вимкнути' : 'увімкнути') + '"><rect class="hit" x="244" y="238" width="48" height="42"/>';
+    h += '<circle cx="272" cy="246" r="3.5" class="dot"/><circle cx="272" cy="268" r="3.5" class="dot"/><path class="lever" d="M272 246L' + (S.on ? '272 268' : '258 264') + '"/><text x="250" y="262" style="font-size:13px;font-weight:700">4</text></g>';
+    /* діод */
+    h += '<path d="M272 268V276" class="w' + hd + '"/><path d="M262 276H282L272 296Z" class="box"/><path d="M258 296H286M258 296v-5M286 296v5" class="w"/><path d="M272 296V316" class="w' + hd + '"/><circle cx="272" cy="316" r="3.5" class="dot"/><text x="238" y="294" style="font-size:14px">Д</text>';
+    /* світлодіод HL і вихід на осцилограф */
+    var led1 = live() && level() === 1;
+    h += '<path d="M272 224H300M320 224H330" class="w' + hs + '"/><g><title>Світлодіод HL: світиться, коли на виході логічна 1</title><circle cx="310" cy="224" r="10" fill="' + (led1 ? '#ff3b30' : '#5a2a2a') + '" stroke="var(--ink)" stroke-width="1.6"' + (led1 ? ' style="filter:drop-shadow(0 0 6px #ff3b30)"' : '') + '/></g><text x="298" y="206" style="font-size:13px">HL</text><circle cx="330" cy="224" r="3.5" class="dot"/>';
+    h += '<path d="M272 158H330M330 192V316" class="w' + hs + '"/><circle cx="336" cy="158" r="6" class="box"/><circle cx="336" cy="192" r="6" class="box"/>';
+    h += '<path d="M342 158H370M342 192H370" class="w' + hs + '"/><circle cx="392" cy="175" r="22" class="box"/><text x="378" y="180" style="font-size:13px">Осц.</text>';
+    var m = mmS();
+    Object.keys(TP).forEach(function(k){ var t = TP[k], sel = m.r === k ? '#d62828' : (m.b === k ? '#111' : '');
+      h += '<g class="tp" data-a="tp" data-p="' + k + '" role="button" tabindex="0" aria-label="Контрольна точка: ' + esc(t.n) + '"><title>' + esc(t.n) + ' – клік: поставити щуп мультиметра</title><circle cx="' + t.x + '" cy="' + t.y + '" r="11" fill="transparent"/><circle cx="' + t.x + '" cy="' + t.y + '" r="' + (sel ? 8 : 5) + '" fill="none" stroke="' + (sel || 'var(--muted)') + '" stroke-width="' + (sel ? 3 : 1.4) + '"/></g>'; });
+    return h + '</svg>';
+  }
+  function renderStand(){
+    var h = '<h2>Макет (схема лабораторного стенда)</h2><div class="scrow"><div class="scl"><div class="board">' + schematic() + '</div></div><div class="sct">' + renderTables() + '</div></div>';
+    h += '<div class="ctl">';
+    h += '<div class="grp"><span class="lbl"><span class="num">1</span>Підключити до схеми</span><div class="seg" role="group" aria-label="Підключення до схеми" title="Підключати й відключати можна лише при вимкненій схемі">';
+    ['A', 'B', ''].forEach(function(c){ h += '<button type="button" data-a="conn" data-v="' + c + '" class="' + (S.conn === c ? 'on' : '') + '"' + (S.on ? ' disabled' : '') + '>' + (c || 'відкл.') + '</button>'; });
+    h += '</div></div>';
+    h += tgl('tVin', S.vin, '<span class="num">2</span>Джерела Uжив і Uвх', 'vin', 'Увімкнути / вимкнути джерела живлення');
+    h += tgl('tOsc', S.osc, '<span class="num">3</span>Осцилограф', 'osc', 'Осцилограф');
+    h += tgl('tOn', S.on, '<span class="num">4</span>Схема', 'on', 'Ввімкнути / вимкнути схему');
+    h += '</div>';
+    var m = mmS(), opts = function(cur){ return '<option value="">– не підключено –</option>' + Object.keys(TP).map(function(k){ return '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + esc(TP[k].n) + '</option>'; }).join(''); };
+    h += '<div class="mm"><div class="lcd" title="Мультиметр, режим вимірювання постійної напруги"><span id="mmv">' + mmText() + '</span><small>V ⎓</small></div><div class="mmc"><label><b class="pr r"></b> Червоний щуп <select id="mmR">' + opts(m.r) + '</select></label><label><b class="pr"></b> Чорний щуп <select id="mmB">' + opts(m.b) + '</select></label><span class="note">Мультиметр показує напругу між щупами. Щупи можна ставити й кліком по контрольних точках на схемі. Джерела мають бути увімкнені.</span></div></div>';
+    var hint = !S.conn ? (UI.standMsg || 'Підключіть живлення й осцилограф до схеми A або B.') : !S.vin ? 'Увімкніть джерела живлення (2).' : !S.on ? 'Схема вимкнена. Виставте входи й увімкніть схему.' : 'Схема ' + S.conn + ' працює. Дивіться на осцилограф. Перед наступною комбінацією вимкніть схему.';
+    h += '<div class="info">' + hint + '</div>';
+    h += '<div class="row"><button class="btn" data-a="shotstand">Знімок стенда для звіту</button></div>' + shotHtml('stand', 'lab5_stand.png');
+    $('stand').innerHTML = h;
+  }
+  var SC = { W:600, H:300, win:12000 };
+  function renderScope(){
+    var shown = S.osc && S.conn, v = vnode();
+    var h = '<h2>Осцилограф <span class="note">4 канали · 0,5 В/под · 2 с/под</span></h2>';
+    h += '<canvas id="cv" width="' + SC.W + '" height="' + SC.H + '" role="img" aria-label="Осцилограма напруги на виході схеми"></canvas>';
+    h += '<div class="readout" id="rd">' + rdHtml() + '</div>';
+    h += UI.pause
+      ? '<div class="row"><b class="pz">ПАУЗА</b><button class="btn pri" data-a="resume">Продовжити вимірювання</button><a class="btn" href="' + UI.shots.scope + '" download="lab5_scope.png">Завантажити PNG</a></div>'
+      : '<div class="row"><button class="btn" data-a="pause" title="Зупиняє осцилограму; її можна завантажити як PNG для звіту">Знімок осцилограми (пауза)</button></div>';
+    $('scope').innerHTML = h; drawScope();
+  }
+  function col(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function scopeCanvas(withTitle){
+    var c = document.createElement('canvas'); c.width = SC.W; c.height = SC.H + (withTitle ? 30 : 0); var g = c.getContext('2d');
+    g.fillStyle = '#0f1720'; g.fillRect(0, 0, c.width, c.height);
+    drawScopeOn(g, withTitle ? 30 : 0);
+    if (withTitle){ g.fillStyle = '#cfe3f5'; g.font = '13px sans-serif'; g.fillText('Осцилограф · ' + (S.conn ? 'схема ' + S.conn : 'не підключено') + ' · входи ' + S.inp.join('') + (UI.student ? ' · ' + UI.student.name : ''), 8, 20); }
+    return c;
+  }
+  function rdText(){ if (!(S.osc && S.conn)) return 'Немає сигналу'; var v = UI.pause ? UI.pause.v : vals(); return 'x1 = ' + f(v[0], 2) + ' В · x2 = ' + f(v[1], 2) + ' В · x3 = ' + f(v[2], 2) + ' В · Uвих = ' + f(v[3], 3) + ' В'; }
+  function rdHtml(){ return symHtml(rdText()); }
+  var CHN = ['x1', 'x2', 'x3', 'Uвих'], CHC = ['#ffd166', '#ffd166', '#ffd166', '#4fd1ff'];
+  function drawScopeOn(g, oy){
+    var W = SC.W, H = SC.H, i, ch, shown = S.osc && S.conn, x0 = 44, x1 = W - 8, top = oy + 6, bot = oy + H - 20, lh = (bot - top) / 4, now = UI.pause ? UI.pause.t : Date.now();
+    g.lineWidth = 1; g.font = '11px monospace'; g.textAlign = 'center'; g.fillStyle = '#7f95a8'; g.strokeStyle = '#2a3a4a';
+    for (i = 0; i <= 6; i++){ var x = x0 + (x1 - x0) * i / 6; g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke(); g.fillText(String(-12 + i * 2), x, bot + 14); }
+    g.textAlign = 'right'; g.fillText('t, с', W - 4, H + oy - 3);
+    function Y(k, v){ return top + lh * (k + 1) - 8 - (lh - 16) * Math.min(Math.max(v, 0), 1.1) / 1.1; }
+    for (ch = 0; ch < 4; ch++){
+      g.strokeStyle = '#2a3a4a'; g.textAlign = 'right'; g.fillStyle = '#7f95a8';
+      [0, 0.5, 1].forEach(function(u){ g.beginPath(); g.moveTo(x0, Y(ch, u)); g.lineTo(x1, Y(ch, u)); g.stroke(); g.fillText(u === 0 ? '0' : String(u).replace('.', ','), x0 - 4, Y(ch, u) + 4); });
+      g.fillStyle = CHC[ch]; g.textAlign = 'left'; qtxt(g, CHN[ch], x0 + 4, top + lh * ch + 14, 'left', 13, CHC[ch]); g.font = '11px monospace';
+      g.strokeStyle = '#3a4d60'; g.beginPath(); g.moveTo(x0, top + lh * ch); g.lineTo(x1, top + lh * ch); g.stroke();
+    }
+    /* тонкий пунктир на каналі виходу: напруга піку Uп ВАХ діода (нижче – низький рівень, перший відрізок ВАХ) */
+    if (shown){ var up = dcfg(UI.student ? UI.student.diode : CFG.stand.diode).up, yu = Y(3, up);
+      g.save(); g.strokeStyle = '#e6edf3'; g.lineWidth = 1; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(x0, yu); g.lineTo(x1, yu); g.stroke(); g.restore();
+      qtxt(g, 'Uп = ' + f(up, 2).replace('.', ',') + ' В', x1 - 4, yu - 4, 'right', 12, '#e6edf3'); g.font = '11px monospace'; }
+    if (!shown){ g.fillStyle = '#9fb3c6'; g.font = '14px sans-serif'; g.textAlign = 'center'; g.fillText('Немає сигналу: підключіть і ввімкніть осцилограф', (x0 + x1) / 2, (top + bot) / 2); g.textAlign = 'left'; return; }
+    function X(t){ return x0 + (x1 - x0) * (1 - (now - t) / SC.win); }
+    var cur = UI.pause ? UI.pause.v : vals();
+    for (ch = 0; ch < 4; ch++){
+      var pts = hist[ch].filter(function(q){ return q.t <= now; }).concat([{ t:now, v:cur[ch] }]), started = false, last = null;
+      g.strokeStyle = CHC[ch]; g.lineWidth = 2; g.beginPath();
+      for (i = 0; i < pts.length; i++){ var p = pts[i]; if (p.t < now - SC.win){ last = p; continue; }
+        if (!started){ g.moveTo(x0, Y(ch, (last || p).v)); started = true; } g.lineTo(Math.max(x0, X(p.t)), Y(ch, p.v)); }
+      if (!started) g.moveTo(x0, Y(ch, cur[ch])); g.lineTo(x1, Y(ch, cur[ch])); g.stroke();
+    }
+    g.lineWidth = 1; g.textAlign = 'left';
+  }
+  function drawScope(){ var cv = $('cv'); if (!cv) return; var g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.fillStyle = '#0f1720'; g.fillRect(0, 0, cv.width, cv.height); drawScopeOn(g, 0);
+    var rd = $('rd'); if (rd) rd.innerHTML = rdHtml(); }
+  setInterval(drawScope, 200);
+
+  function shotHtml(key, name){
+    var u = UI.shots[key]; if (!u) return '';
+    return '<div class="shot"><img src="' + u + '" alt="Знімок для звіту"><div class="row"><a class="btn" href="' + u + '" download="' + name + '">Завантажити PNG</a><span class="note">Знімок зафіксовано на момент натискання.</span></div></div>';
+  }
+  function shotStand(){
+    var c = document.createElement('canvas'); c.width = 640; c.height = 250; var g = c.getContext('2d'), i;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 250); g.fillStyle = '#111'; g.font = '600 16px sans-serif'; g.fillText('Стенд «Логічні схеми на тунельних діодах»', 12, 24);
+    g.font = '13px sans-serif'; g.fillText((UI.student ? UI.student.name + ' · група ' + UI.student.group + ' · варіант ' + UI.student.variant : 'студента не обрано'), 12, 44);
+    for (i = 0; i < 3; i++){ var x = 30 + i * 90; g.strokeStyle = '#444'; g.strokeRect(x, 70, 60, 70); g.fillStyle = S.inp[i] ? '#1f6fb2' : '#888'; g.fillRect(x + 6, S.inp[i] ? 76 : 106, 48, 28); g.fillStyle = '#111'; g.font = '12px monospace'; g.textAlign = 'center'; g.fillText('x' + (i + 1) + ' = ' + S.inp[i], x + 30, 160); g.textAlign = 'left'; }
+    g.font = '13px sans-serif';
+    ['Підключено до схеми: ' + (S.conn || 'ні'), 'Джерела живлення: ' + (S.vin ? 'увімкнено' : 'вимкнено') + ' · осцилограф: ' + (S.osc ? 'увімкнено' : 'вимкнено') + ' · схема: ' + (S.on ? 'увімкнена' : 'вимкнена'),
+     'Входи x1x2x3 = ' + S.inp.join('') + (live() ? ' · Uвих = ' + f(vnode(), 3) + ' В · рівень «' + level() + '»' : '')].forEach(function(t, k){ g.fillText(t, 290, 90 + k * 26); });
+    return c.toDataURL('image/png');
+  }
+  function drawVah(cv, sc){
+    if (!cv) return; var g = cv.getContext('2d'), W = cv.width, H = cv.height, V = UI.student, d = dcfg(V ? V.diode : CFG.stand.diode), sim = UI.sim && UI.sim[sc] && UI.sim[sc].rows ? UI.sim[sc] : null, i;
+    var umax = Math.max(d.ur * 1.1, V ? Math.max(V.uz, V.u1) * 1.05 : 0, 1.0), imax = d.ip * 1.8, ox = 48, oy = 22, pw = W - ox - 12, ph = H - oy - 32;
+    function X(u){ return ox + pw * u / umax; } function Y(i2){ return oy + ph * (1 - i2 / imax); }
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.strokeStyle = '#d5dbe2'; g.lineWidth = 1; g.fillStyle = '#5d6b7a'; g.font = '11px monospace'; g.textAlign = 'center';
+    for (i = 0; i <= 5; i++){ var u = umax * i / 5; g.beginPath(); g.moveTo(X(u), oy); g.lineTo(X(u), oy + ph); g.stroke(); g.fillText(u.toFixed(2), X(u), oy + ph + 14); }
+    g.textAlign = 'right'; for (i = 0; i <= 4; i++){ var cc = imax * i / 4; g.beginPath(); g.moveTo(ox, Y(cc)); g.lineTo(ox + pw, Y(cc)); g.stroke(); g.fillText(cc.toFixed(1), ox - 4, Y(cc) + 4); }
+    qtxt(g, 'I, мА', 4, 14, 'left', 12, '#5d6b7a'); qtxt(g, 'U, В', W - 4, H - 4, 'right', 12, '#5d6b7a');
+    g.strokeStyle = '#1f6fb2'; g.lineWidth = 2.4; g.beginPath(); for (i = 0; i <= 300; i++){ var uu = umax * i / 300, ii = M.iv(d, uu); if (ii > imax) break; if (i) g.lineTo(X(uu), Y(ii)); else g.moveTo(X(uu), Y(ii)); } g.stroke();
+    g.fillStyle = '#1f6fb2'; g.font = '11px sans-serif'; g.textAlign = 'left';
+    [[d.up, d.ip, 'Iп, Uп'], [d.uv, d.iv, 'Iв, Uв'], [d.ur, d.ip, 'Uр']].forEach(function(p){ g.beginPath(); g.arc(X(p[0]), Y(p[1]), 3.5, 0, 6.2832); g.fill(); qtxt(g, p[2], X(p[0]) + 6, Y(p[1]) - 6, 'left', 12, '#1f6fb2'); });
+    if (sim){ var cols = ['#6b7a89', '#c77a00', '#8a2a6b', '#127a3a'], c = sim.c, n;
+      for (n = 0; n < 4; n++){ var inp = [n > 0 ? 1 : 0, n > 1 ? 1 : 0, n > 2 ? 1 : 0]; g.strokeStyle = cols[n]; g.lineWidth = 1.5; g.setLineDash([5, 4]); g.beginPath(); var uend = Math.min(umax, c.uz, c.u1); g.moveTo(X(0), Y(M.load(c, inp, 0))); g.lineTo(X(umax), Y(M.load(c, inp, umax))); g.stroke(); g.setLineDash([]);
+        g.fillStyle = cols[n]; g.fillText('n = ' + n, X(0) + 6, Y(M.load(c, inp, 0)) - 4);
+        sim.rows.filter(function(r){ return r.inp.reduce(function(a, b){ return a + b; }, 0) === n; }).slice(0, 1).forEach(function(r){ g.beginPath(); g.arc(X(r.u), Y(M.iv(c.d, r.u)), 4.5, 0, 6.2832); g.fill(); }); }
+    }
+  }
+  function renderTables(){
+    var h = '<h3 class="tt" title="Виставте комбінацію входів на стенді, виміряйте рівень на виході й занесіть у таблицю. Клік по рядку виставляє комбінацію на стенді. Між комбінаціями вимикайте схему.">Таблиця істинності</h3><div class="tabs">';
+    if (!S.conn) return h + '<p class="info">Підключіть стенд до схеми A або B – з\'явиться таблиця.</p></div>';
+    [S.conn].forEach(function(sc){
+      h += '<div class="grp"><b>Схема ' + sc + '</b><table><tr><th>x1</th><th>x2</th><th>x3</th><th>y</th></tr>';
+      for (var k = 0; k < 8; k++){ var b = bits3(k), cur = (S.conn === sc && b.join('') === S.inp.join('')), t = S.tabs[sc][k];
+        h += '<tr class="cr' + (cur ? ' cur' : '') + '" data-a="combo" data-k="' + k + '" title="Клік – виставити цю комбінацію на стенді"><td class="mono">' + b[0] + '</td><td class="mono">' + b[1] + '</td><td class="mono">' + b[2] + '</td><td><div class="seg"><button data-a="tab" data-s="' + sc + '" data-k="' + k + '" data-v="0" class="' + (t === 0 ? 'on' : '') + '">0</button><button data-a="tab" data-s="' + sc + '" data-k="' + k + '" data-v="1" class="' + (t === 1 ? 'on' : '') + '">1</button></div></td></tr>'; }
+      h += '</table><div class="row" style="margin-top:6px"><span class="lbl">Функція:</span><div class="seg" role="group" aria-label="Функція схеми ' + sc + '">';
+      ['І', 'АБО', 'інша'].forEach(function(v){ h += '<button data-a="fn" data-s="' + sc + '" data-v="' + v + '" class="' + (S.fn[sc] === v ? 'on' : '') + '">' + v + '</button>'; });
+      h += '</div></div></div>';
+    });
+    return h + '</div>';
+  }
+  function renderCalc(){
+    var V = UI.student, h = '<h2>Розрахунок логічних схем за варіантом</h2>';
+    if (!V){ $('calc').innerHTML = h + '<p class="note">Оберіть себе у списку вгорі: варіант визначає діод, функції схем і напруги стенда.</p>'; return; }
+    var ci = UI.calcRes, sc = UI.calcSc === 'B' ? 'B' : 'A', fn = funcFor(sc), hints = [];
+    function field(key, lbl, val){ var r = ci && ci.f[key], mark = r ? (r.ok ? ' <span class="okm" title="Вірно">✓</span>' : ' <span class="nom" title="Є зауваження">✗</span>') : ''; if (r && !r.ok) hints.push(r.t);
+      return '<div class="grp"><label class="lbl" for="c_' + key + '">' + lbl + mark + '</label><input class="in" id="c_' + key + '" data-c="' + key + '" value="' + esc(val) + '" inputmode="decimal" autocomplete="off"></div>'; }
+    h += varText(V);
+    h += '<p class="note">Методика: 1) оберіть Iн &lt; Iп, Rн = Uжив / Iн. 2) для «АБО»: I_R + Iн &gt; Iп; для «І»: 3·I_R + Iн &gt; Iп і 2·I_R + Iн &lt; Iп. 3) R = U«1» / I_R (три однакові опори R1 = R2 = R3 = R). 4) Rн і R округліть до найближчих номіналів ряду E24 (1,0 · 1,1 · 1,2 · 1,3 · 1,5 · 1,6 · 1,8 · 2,0 · 2,2 · 2,4 · 2,7 · 3,0 · 3,3 · 3,6 · 3,9 · 4,3 · 4,7 · 5,1 · 5,6 · 6,2 · 6,8 · 7,5 · 8,2 · 9,1 × 10ⁿ Ом). Розрахунок виконайте окремо для «І» та «АБО» – перемикач нижче: значення для цих схем різні.</p>';
+    h += '<div class="row">' + field('Uz', 'Uжив, В', UI.calc.Uz) + field('U1', 'U«1», В', UI.calc.U1) + '</div>';
+    h += '<div class="row"><div class="seg" role="tablist">' + (funcFor('A') === 'І' ? ['A', 'B'] : ['B', 'A']).map(function(x){ var okx = ci && (x === 'A' ? ci.okA : ci.okB); return '<button data-a="calcsc" data-s="' + x + '" class="' + (x === sc ? 'on' : '') + '">' + esc(funcFor(x)) + (okx ? ' ✓' : '') + '</button>'; }).join('') + '</div></div>';
+    var c = UI.calc[sc];
+    h += '<div class="row">' + field(sc + '.In', 'Iн, мА', c.In) + field(sc + '.Rn', 'Rн, Ом (E24)', c.Rn) + field(sc + '.IR', 'I_R, мА', c.IR) + field(sc + '.R', 'R, Ом (E24)', c.R) + '</div>';
+    if (hints.length) h += '<div class="diag">' + hints.map(function(t){ return '<div class="no">' + esc(t) + '</div>'; }).join('') + '</div>';
+    var sm = UI.sim && UI.sim[sc];
+    if (sm && sm.err) h += '<div class="diag"><div class="no">' + esc(sm.err) + '</div></div>';
+    else if (sm){
+      h += '<div class="cg"><div><table><tr><th>x1</th><th>x2</th><th>x3</th><th>Iн + n·I_R, мА</th><th>Uвих, В</th><th>y</th></tr>' + sm.rows.map(function(r){ return '<tr><td>' + r.inp.join('</td><td>') + '</td><td>' + f(r.I, 3) + '</td><td>' + f(r.u, 3) + '</td><td>' + (r.hi ? 1 : 0) + '</td></tr>'; }).join('') + '</table></div><div>';
+      h += '<h3 class="tt" style="margin-top:0">ВАХ діода ' + esc(V.diode) + ' і прямі навантаження схеми «' + esc(fn) + '» (n = кількість входів в «1»)</h3><canvas id="cvv' + sc + '" width="600" height="300" role="img" aria-label="ВАХ тунельного діода з прямими навантаження, схема ' + esc(fn) + '"></canvas><div class="row"><button class="btn" data-a="shotvah" data-s="' + sc + '">Знімок ВАХ «' + esc(fn) + '» для звіту</button></div>' + shotHtml('vah' + sc, 'lab5_vah_' + (fn === 'І' ? 'and' : 'or') + '.png') + '</div></div>';
+      h += '<div class="diag"><div class="' + (sm.good ? 'ok' : 'no') + '">' + (sm.good ? 'Схема «' + esc(fn) + '» реалізує функцію «' + esc(fn) + '». Розрахунок працює.' : 'Схема «' + esc(fn) + '» реалізує ' + (sm.fn ? '«' + sm.fn + '»' : 'не «І» і не «АБО»') + ', а потрібно «' + esc(fn) + '». Перегляньте вибір I_R: пряма навантаження при потрібній кількості входів у «1» має проходити вище піку ВАХ (див. графік), а при меншій – нижче. Спад напруги на діоді вимагає трохи більшого I_R, ніж просте Iн + n·I_R > Iп.') + '</div></div>';
+    }
+    if (DEBUG || UI.demo) h += '<div class="row"><button class="btn" data-a="testfill" title="Лише для тестування (демо-режим або ?debug=1): підставляє правильні значення розрахунку обох схем">Заповнити розрахунок (тест)</button></div>';
+    h += '<div class="row"><button class="btn pri" data-a="calccheck" title="Перевіряє формули методики й моделює обидві схеми на всіх 8 комбінаціях входів">Перевірити розрахунок</button></div>';
+    $('calc').innerHTML = h; if ($('cvv' + sc)) drawVah($('cvv' + sc), sc);
+  }
+  function renderJournal(){
+    var h = '<h2>Журнал дій</h2><div class="jwrap"><table><tr><th>№</th><th>Час</th><th>Схема</th><th>Дія</th><th>Входи</th><th>Uвих, В</th><th>y</th></tr>';
+    UI.journal.slice().reverse().forEach(function(r){ h += '<tr><td class="mono">' + r.n + '</td><td class="mono">' + r.t + '</td><td>' + r.sc + '</td><td>' + esc(r.act) + '</td><td class="mono">' + r.inp + '</td><td class="mono">' + r.u + '</td><td>' + r.lv + '</td></tr>'; });
+    if (!UI.journal.length) h += '<tr><td colspan="7" class="note">Журнал порожній.</td></tr>';
+    h += '</table></div><div class="row"><button class="btn" data-a="copy" id="btnCopy">Скопіювати журнал (CSV)</button><span class="note" id="copyMsg"></span></div><textarea id="csv" readonly hidden aria-label="Журнал у форматі CSV"></textarea>';
+    $('journal').innerHTML = h;
+  }
+  function csv(){ return (UI.student ? ['Студент;' + UI.student.name + ';група;' + UI.student.group + ';варіант;' + UI.student.variant] : []).concat(['№;Час;Схема;Дія;Входи;Uвих;y'].concat(UI.journal.map(function(r){ return [r.n, r.t, r.sc, r.act, r.inp, r.u, r.lv].join(';'); }))).join('\n'); }
+  function render(){ updateFlags(); renderTask(); renderProgress(); renderStand(); renderScope(); renderCalc(); renderJournal(); fmtDom(document.querySelector('main')); save(); sendStatus(); }
+
+  /* ---------- перевірка ---------- */
+  function diag(){
+    var r = [], V = UI.student; function ok(t){ r.push({ ok:true, t:t }); } function no(t){ r.push({ ok:false, t:t }); }
+    updateFlags();
+    ['A', 'B'].forEach(function(sc){
+      var st = tabState(sc);
+      if (st.ok) ok('Таблиця істинності схеми ' + sc + ': усі 8 рядків вірні.');
+      else if (!st.full) no('Схема ' + sc + ': заповнено не всі рядки таблиці (потрібно 8).');
+      else no('Схема ' + sc + ': помилка в рядках ' + st.bad.map(function(k){ return bits3(k).join(''); }).join(', ') + '. Повторіть вимірювання цих комбінацій: перед кожною вимкніть схему, виставте комбінацію, увімкніть схему й подивіться на рівень.');
+    });
+    if (UI.flags.fnA && UI.flags.fnB) ok('Функції схем A і B визначено вірно.');
+    else if (!S.fn.A || !S.fn.B) no('Оберіть функцію для кожної схеми під таблицею.');
+    else if (!fnExpect(UI.flags.fnA ? 'B' : 'A')) no('Зібрана за вашим розрахунком схема ' + (UI.flags.fnA ? 'B' : 'A') + ' не реалізує ні «І», ні «АБО»: поверніться до розрахунку (кнопка «Перевірити розрахунок» покаже ВАХ).');
+    else no('Функція схеми ' + (UI.flags.fnA ? 'B' : 'A') + ' визначена невірно. Порівняйте таблицю з таблицями істинності «І» (лише 111 → 1) та «АБО» (лише 000 → 0).');
+    if (!V){ no('Оберіть себе у списку вгорі, щоб перевірити розрахунок.'); return r; }
+    var ci = calcInfo(); UI.calcRes = ci; UI.flags.calc = !!ci.ok;
+    if (ci.ok) ok('Розрахунок за методикою виконано вірно.'); else no('Розрахунок: є зауваження (розділ «Розрахунок» нижче).');
+    if (UI.flags.sim && UI.flags.calc) ok('Розрахована схема реалізує потрібну функцію.'); else no('Натисніть «Перевірити розрахунок» у розділі «Розрахунок»: схема має реалізувати вашу функцію на всіх 8 комбінаціях.');
+    return r;
+  }
+  var KEYS = ['tabA', 'tabB', 'fnA', 'fnB', 'calc', 'sim'], stTimer = null;
+  sendStatus = function(){
+    if (!SETTINGS.script_url || !UI.student) return;
+    clearTimeout(stTimer);
+    stTimer = setTimeout(function(){
+      var V = UI.student, fl = UI.flags, body = { action:'status', lab:5, group:V.group, name:V.name, variant:V.variant, flags:fl, complete:KEYS.every(function(k){ return !!fl[k]; }), actions:UI.journal.length, last:Date.now() };
+      try { fetch(SETTINGS.script_url, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(body) }).catch(function(){}); } catch(e){}
+    }, 4000);
+  };
+
+  /* ---------- список студентів ---------- */
+  function loadStudents(){
+    if (!SETTINGS.script_url){ UI.loadMsg = 'Демо-режим: список студентів умовний, статус нікуди не надсилається.'; return; }
+    function use(d){ var s = toStudents(d.groups, d.variants); if (!s.length) throw new Error('empty'); UI.students = s; UI.demo = false; UI.loadMsg = '';
+      if (UI.student){ var fnd = s.filter(function(x){ return x.id === UI.student.id; })[0]; UI.student = fnd || null; } }
+    UI.loadMsg = ''; UI.loading = true;
+    try { fetch(SETTINGS.script_url + '?action=init&lab=5').then(function(r){ return r.json(); }).then(function(d){
+      UI.loading = false; use(d); try { localStorage.setItem(KEY + '_lists', JSON.stringify(d)); } catch(e){} render();
+    }).catch(function(){
+      UI.loading = false; var c = null; try { c = JSON.parse(localStorage.getItem(KEY + '_lists')); } catch(e){}
+      try { use(c); UI.loadMsg = 'Немає зв\'язку з таблицею: використано збережений список.'; }
+      catch(e2){ UI.loadMsg = 'Не вдалося отримати список студентів. Перевірте з\'єднання й оновіть сторінку. Працює демо-режим.'; }
+      render();
+    }); } catch(e){ UI.loading = false; UI.loadMsg = 'Демо-режим.'; }
+  }
+
+  /* ---------- події ---------- */
+  document.addEventListener('click', function(e){
+    var b = e.target.closest('[data-a]'); if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return;
+    var a = b.getAttribute('data-a'), v = b.getAttribute('data-v');
+    if (a === 'vin') togVin();
+    else if (a === 'osc') togOsc();
+    else if (a === 'on') togOn();
+    else if (a === 'conn') setConn(v);
+    else if (a === 'tp'){ var pp = b.getAttribute('data-p'), mm = mmS(); if (mm.r === pp) mm.r = ''; else if (mm.b === pp) mm.b = ''; else if (!mm.r) mm.r = pp; else if (!mm.b) mm.b = pp; else { mm.r = pp; mm.b = ''; } }
+    else if (a === 'sw'){ var i = +b.getAttribute('data-i'), n = S.inp.slice(); n[i] ^= 1; setInp(n); }
+    else if (a === 'combo'){ setInp(bits3(+b.getAttribute('data-k'))); }
+    else if (a === 'tab'){ var sc = b.getAttribute('data-s'), k = +b.getAttribute('data-k'), val = +v; S.tabs[sc][k] = (S.tabs[sc][k] === val) ? null : val; UI.diag = null; var st = tabState(sc); if (st.full) jadd('Таблицю схеми ' + sc + ' заповнено' + (st.ok ? ' (вірно)' : ' (є помилки)')); }
+    else if (a === 'fn'){ S.fn[b.getAttribute('data-s')] = v; UI.diag = null; }
+    else if (a === 'check'){ UI.diag = diag(); }
+    else if (a === 'testfill'){ var Vt = UI.student; if (Vt){ var dt = dcfg(Vt.diode), nc = newCalc(); nc.Uz = String(Vt.uz).replace('.', ','); nc.U1 = String(Vt.u1).replace('.', ','); ['A', 'B'].forEach(function(sc){ var rd = refDesign(dt, Vt.uz, Vt.u1, funcFor(sc)); nc[sc] = { In:f(rd.In, 3), Rn:String(Math.round(rd.rn)), IR:f(Vt.u1 / rd.r * 1000, 3), R:String(Math.round(rd.r)) }; }); UI.calc = nc; UI.sim = null; UI.calcRes = null; UI.flags.calc = false; UI.flags.sim = false; save(); } }
+    else if (a === 'calccheck'){ UI.sim = runSim(); UI.calcRes = calcInfo(); UI.flags.calc = !!(UI.calcRes && UI.calcRes.ok); UI.flags.sim = !!(UI.sim && UI.sim.good); if (UI.sim) jadd('Перевірка розрахунку («І» та «АБО»): ' + (UI.sim.err ? 'немає даних' : (UI.flags.calc && UI.flags.sim) ? 'вірно' : 'є зауваження')); }
+    else if (a === 'calcsc'){ UI.calcSc = b.getAttribute('data-s'); }
+    else if (a === 'shotstand'){ UI.shots.stand = shotStand(); }
+    else if (a === 'pause'){ UI.pause = { t:Date.now(), v:vals() }; UI.shots.scope = scopeCanvas(true).toDataURL('image/png'); }
+    else if (a === 'resume'){ UI.pause = null; }
+    else if (a === 'shotvah'){ var vs = b.getAttribute('data-s'), cv = document.createElement('canvas'); cv.width = 600; cv.height = 300; drawVah(cv, vs); UI.shots['vah' + vs] = cv.toDataURL('image/png'); }
+    else if (a === 'copy'){
+      var t = csv(), ta = $('csv'), msg = $('copyMsg'); ta.hidden = false; ta.value = t; ta.select();
+      try { navigator.clipboard.writeText(t).then(function(){ msg.textContent = 'Скопійовано. Вставте в таблицю або текстовий файл.'; }, function(){ msg.textContent = 'Виділено: натисніть Ctrl+C.'; }); } catch(x){ msg.textContent = 'Виділено: натисніть Ctrl+C.'; }
+      return;
+    }
+    else if (a === 'reset'){
+      if (!UI.resetArm){ UI.resetArm = true; b.textContent = 'Справді почати спочатку?'; return; }
+      UI.resetArm = false; UI.pause = null; hist = [[], [], [], []]; S = { conn:'', vin:false, osc:false, on:false, inp:[0,0,0], st:null, mm:{ r:'', b:'' }, tabs:{ A:[null,null,null,null,null,null,null,null], B:[null,null,null,null,null,null,null,null] }, fn:{ A:'', B:'' } };
+      UI.journal = []; UI.flags = {}; UI.calc = newCalc(); UI.sim = null; UI.calcRes = null; UI.diag = null; UI.shots = {};
+    }
+    render();
+  });
+  document.addEventListener('keydown', function(e){ if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.getAttribute('data-a') === 'sw'){ e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles:true })); } });
+  document.addEventListener('input', function(e){ var c = e.target.getAttribute && e.target.getAttribute('data-c'); if (c){ var cp = c.split('.'); if (cp.length > 1){ UI.calc[cp[0]][cp[1]] = e.target.value; if (cp[1] === 'Rn' || cp[1] === 'R'){ S.tabs[cp[0]] = [null,null,null,null,null,null,null,null]; S.fn[cp[0]] = ''; S.on = false; S.st = null; if (S.conn && !built(S.conn)) S.conn = ''; } } else UI.calc[c] = e.target.value; UI.sim = null; UI.calcRes = null; UI.flags.calc = false; UI.flags.sim = false; save(); } });
+  document.addEventListener('change', function(e){
+    if (e.target.id === 'mmR' || e.target.id === 'mmB'){ mmS()[e.target.id === 'mmR' ? 'r' : 'b'] = e.target.value; render(); return; }
+    if (e.target.id === 'selGroup'){ UI.group = e.target.value; UI.student = null; UI.flags = {}; UI.sim = null; UI.calcRes = null; resetTabs(); render(); }
+    else if (e.target.id === 'selStudent'){
+      var id = e.target.value; UI.student = UI.students.filter(function(s){ return String(s.id) === id; })[0] || null; UI.flags = {}; UI.sim = null; UI.calcRes = null; UI.diag = null; UI.calc = newCalc(); resetTabs(); render();
+    }
+  });
+  loadStudents();
+  render();
+  if (DEBUG) window.__L5 = { S:function(){ return S; }, UI:UI, M:M, refDesign:refDesign, dcfg:dcfg, CFG:CFG };
+})();
+</script>
+</body>
+</html>
