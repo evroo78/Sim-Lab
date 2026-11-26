@@ -285,7 +285,7 @@ details.sub > summary{font-size:12.5px;font-weight:500;color:var(--muted)}
     <p><b>HEX → двійкова:</b></p>
     <div class="hx"><span>0=0000</span><span>1=0001</span><span>2=0010</span><span>3=0011</span><span>4=0100</span><span>5=0101</span><span>6=0110</span><span>7=0111</span><span>8=1000</span><span>9=1001</span><span>A=1010</span><span>B=1011</span><span>C=1100</span><span>D=1101</span><span>E=1110</span><span>F=1111</span></div>
     <p>Адресні перемикачі 1–17 = A0–A16 (ON = «1»), 18 = WE (Flash). Дані: 1–8 = DQ0 … DQ7. Молодший біт – ліворуч: перемикач 1, DQ0 (так само на індикаторах). CE, OE: клік – натиснути, ще клік – відпустити.</p>
-    <p><b>EEPROM.</b> Стирання: 14 В, перемичка 14, дані FFh, адреса 0000h, OE, потім CE. Запис: 12 В, перемичка 14 вимкнена, адреса й байт, OE, потім CE. Читання: дані 00h, OE відпущена, CE.</p>
+    <p><b>EEPROM, стирання по кроках:</b> 1) модуль EEPROM; 2) блок 12–14 В → «14»; 3) живлення «I»; 4) усі адресні перемикачі OFF (0000h); 5) усі 8 перемикачів даних ON (FFh); 6) перемичка 14 → ON; 7) натиснути OE; 8) натиснути CE (це імпульс стирання, комірки стануть «1»); 9) відпустити CE, потім OE, перемичку 14 → OFF, дані → OFF.<br><b>Запис:</b> блок 12–14 В → «12», перемичка 14 OFF, адреса й байт, OE, потім CE. <b>Читання:</b> дані 00h (OFF), OE відпущена, CE.</p>
     <p><b>Flash.</b> Живлення 5 В, WE (перемикач 18) ON, OE натиснута. Кожен цикл = виставити адресу/дані, натиснути й відпустити CE. Стирання: 5555h/AAh, 2AAAh/55h, 5555h/80h, 5555h/AAh, 2AAAh/55h, 5555h/10h. Запис: 5555h/AAh, 2AAAh/55h, 5555h/A0h, адреса/байт. Читання: WE і дані вимкнено, OE відпущена, CE.</p>
     <p><b>Коди.</b> 5555h – перемикачі 1, 3, 5, 7, 9, 11, 13, 15. 2AAAh – перемикачі 2, 4, 6, 8, 10, 12, 14.</p>
     <p><b>Осцилограф.</b> Адреса записаної комірки, дані вимкнено, перемикач 11 ON, CE натиснута. Курсор 1 – на спад К1, курсор 2 – на перехід К2, Δt → журнал. Потім перемикач 11 вимкнути.</p>
@@ -966,7 +966,7 @@ if (typeof module !== 'undefined') module.exports = M;
   }
   function renderRight2(){
     var f = UI.flags, V = UI.student, h = '<h2>Хід роботи</h2>' + (V ? '' : '<p class="note">Оберіть себе у списку вгорі.</p>') + modeLine() + '<div class="prog"><ul class="steps" id="steps">';
-    [['eErase','EEPROM: повне стирання','режим Erase: CE = 0, OE/VPP = 14 В, A9 = 14 В, дані = FFh'], ['eProg','EEPROM: запис байта' + (V ? ' ' + X(V.ed,2) + ' у комірку ' + X(V.ea,4) : ''),'режим Program: CE = 0, OE/VPP = 12 В'], ['eRead','EEPROM: зчитування','режим Read: CE = 0, OE = 0, дані вимкнено'], ['eScope','EEPROM: осцилограма, Δt у журналі','Read, але OE від генератора'],
+    [['eErase','EEPROM: повне стирання','блок 12–14 В = 14 · перемичка 14 ON · дані 1–8 всі ON (FFh) · адреса всі OFF · натиснути OE, потім CE (режим Erase: OE/VPP = 14 В, A9 = 14 В)'], ['eProg','EEPROM: запис байта' + (V ? ' ' + X(V.ed,2) + ' у комірку ' + X(V.ea,4) : ''),'блок 12–14 В = 12 · перемичка 14 OFF · адреса й байт · натиснути OE, потім CE (режим Program: OE/VPP = 12 В)'], ['eRead','EEPROM: зчитування','режим Read: CE = 0, OE = 0, дані вимкнено'], ['eScope','EEPROM: осцилограма, Δt у журналі','Read, але OE від генератора'],
       ['fErase','Flash: повне стирання','6 циклів запису: CE = 0, WE = 0, OE = 1'], ['fProg','Flash: запис байта' + (V ? ' ' + X(V.fd,2) + ' у комірку ' + X(V.fa,5) : ''),'4 цикли запису: CE = 0, WE = 0, OE = 1'], ['fRead','Flash: зчитування','режим Read: CE = 0, OE = 0, WE = 1'], ['fScope','Flash: осцилограма, Δt у журналі','Read, але OE від генератора']
     ].forEach(function(x){ h += '<li class="' + (f[x[0]] ? 'done' : '') + '" id="step-' + x[0] + '"><span class="ck">✓</span><span>' + x[1] + '<small>' + x[2] + '</small></span></li>'; });
     h += '</ul><div class="grp"><button type="button" class="btn on" id="btnCheck" data-a="check">Перевірити мою роботу</button><span class="note">Підкаже, що не так.</span></div></div>';
@@ -990,7 +990,7 @@ if (typeof module !== 'undefined') module.exports = M;
     if (!ee && c.st !== 'READ') no('Автомат команд у стані ' + c.st + ', чекає: ' + M.NEXT[c.st] + '.' + (c.st === 'ID' ? ' Режим ID: подайте цикл з даними F0h.' : ' Послідовність не завершено.'));
     var er = ee ? c.erased : c.sect[ta >> 12];
     if (er) ok('Стирання виконано.');
-    else no(ee ? 'Не стерто. Разом: 14 В, перемичка 14, OE натиснута, дані FFh, адреса 0000h – і тоді CE.'
+    else no(ee ? 'Не стерто. ' + (function(){ var m = []; if (S.aux !== 14) m.push('блок 12–14 В має бути «14»'); if (!S.power) m.push('увімкніть живлення «I»'); if (!S.sw14) m.push('перемичку 14 – ON'); if (!S.oe) m.push('натисніть OE'); if (p.D !== 255) m.push('усі 8 перемикачів даних – ON (FFh)'); if (p.A !== 0) m.push('усі адресні перемикачі – OFF'); return m.length ? 'Зараз треба: ' + m.join('; ') + '. Потім натисніть CE.' : 'Усе виставлено, а імпульсу не було: відпустіть CE і OE, потім натисніть OE і CE ще раз (CE – останньою).'; })()
                : 'Не стерто. 6 циклів: 5555h/AAh, 2AAAh/55h, 5555h/80h, 5555h/AAh, 2AAAh/55h, 5555h/10h; WE ON, OE натиснута.');
     var cur = M.rd(c, ta), has = Object.prototype.hasOwnProperty.call(c.ov, ta);
     if (er && has && cur === td) ok('Запис виконано: у комірці ' + XA + ' зберігається ' + XD + '.');
