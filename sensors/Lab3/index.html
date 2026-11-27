@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Лабораторна робота №3: дослідження кремнієвих ФЕП</title>
+<style>
+:root{--bg:#eef1f5;--card:#fff;--ink:#1c2733;--mut:#5d6b7a;--line:#d5dbe3;--acc:#1f6fb2;--acc2:#0f4c81;--ok:#2a9d5c;--bad:#c0392b;--warn:#d98a1c;--lcd:#0c1a14;--lcdt:#6dffb0}
+main{max-width:1180px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 10px}h3{font-size:14px;margin:0 0 6px}
+select,button{font:inherit}
+select{padding:8px 10px;border:1px solid var(--line);border-radius:6px;min-width:260px;max-width:100%}
+button{cursor:pointer;border:0;border-radius:7px;padding:9px 14px;background:var(--acc);color:#fff;font-weight:600}
+button:hover:not(:disabled){background:var(--acc2)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.sec{background:#e4e9ef;color:var(--ink)}button.sec:hover:not(:disabled){background:#d3dae3}
+.hide{display:none!important}
+.hint{font-size:13px;color:var(--mut)}
+#status{display:inline-block;font-size:12px;padding:3px 10px;border-radius:12px;background:#33475c;color:#fff;margin-bottom:10px}
+#status.live{background:#1f7a4a}#status.queue{background:#a8741a}#status.demo{background:#6b4a8a}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:14px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+@media(max-width:600px){main{padding:10px}}
+#scene{width:100%;height:auto;background:linear-gradient(#e6ebf1,#d1d9e2);border-radius:10px;border:1px solid var(--line);display:block;user-select:none;-webkit-user-select:none}
+#scene [data-act]{cursor:pointer}
+#scene .btn rect{fill:#3b6ea5;stroke:#27527f}#scene .btn:hover rect{fill:#2f5f94}
+#scene .btn.on rect{fill:#2a9d5c;stroke:#1d7a45}
+#scene .btn.off rect{fill:#8d99a6;stroke:#6f7b88}
+#scene .btn.dis{opacity:.4;pointer-events:none}
+#scene .btn text{fill:#fff;font:600 12px system-ui,sans-serif;pointer-events:none}
+#scene .arr rect{fill:#e4e9ef;stroke:#9aa7b4}#scene .arr:hover rect{fill:#cfd8e2}
+#scene .arr text{fill:#1c2733;font:700 12px system-ui,sans-serif;pointer-events:none}
+#scene .lcdT{fill:var(--lcdt);font:600 22px ui-monospace,Consolas,monospace}
+#scene .lbl{fill:#33475c;font:600 12px system-ui,sans-serif;pointer-events:none}
+#scene .sm{fill:#5d6b7a;font:11px system-ui,sans-serif;pointer-events:none}
+#say{min-height:42px;margin-top:8px;font-size:14px;background:#fff8e6;border:1px solid #f0d99a;border-radius:8px;padding:8px 12px}
+table.t{border-collapse:collapse;width:100%;font-size:13px}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:right}
+table.t th:first-child,table.t td:first-child{text-align:left}
+table.t th{background:#f3f6f9;font-weight:600}
+table.t button{padding:1px 8px;background:#e4e9ef;color:var(--bad);font-size:13px}
+.chk{list-style:none;margin:0;padding:0;font-size:14px}.chk li{padding:2px 0}.chk .ok{color:var(--ok);font-weight:600}
+.task{background:#fff8e6;border:1px solid #f0d99a;border-radius:8px;padding:8px 12px;font-size:14px}
+.rep p{margin:3px 0;font-size:13px}.rep b{color:var(--acc2)}
+#blog{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--mut);max-height:130px;overflow:auto;background:#f7f9fb;border-radius:8px;padding:6px 10px}
+.dbg{font:12px ui-monospace,monospace;background:#fff0f0;border:1px dashed #d99;border-radius:6px;padding:6px 8px;margin-top:8px}
+details summary{cursor:pointer;font-weight:600}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+</style>
+</head>
+<body data-page="lab">
+<main>
+<div id="status">завантаження…</div>
+
+<section id="s-start" class="card">
+  <h2>Початок роботи</h2>
+  <p>Оберіть себе зі списку.</p>
+  <div id="yearLbl" class="hint"></div>
+  <div id="loadLbl" class="hint">⏳ Завантажуємо список студентів…</div>
+  <select id="stud" disabled><option value="">– оберіть студента –</option></select>
+  <p id="studInfo" class="hint"></p>
+  <button id="btnStart" disabled>Почати</button>
+</section>
+
+<section id="s-work" class="hide">
+  <div class="grid">
+    <div>
+      <div class="card" style="padding:10px"><svg id="scene" viewBox="0 0 640 470" role="img" aria-label="Стенд вимірювання навантажувальної характеристики фотоелемента"></svg>
+        <div id="say"></div></div>
+      <div class="card" id="chartCard"><h3>Графік I(U)</h3><div id="chart"></div></div>
+    </div>
+    <div>
+      <div class="card"><div class="task" id="task"></div>
+        <ul class="chk" id="chk" style="margin-top:10px"></ul>
+        <div class="btnrow"><button id="btnNext" type="button" disabled>Далі: електричні вимірювання</button><button class="sec hide" id="btnBack" type="button">← До вимірювання розмірів</button><button class="sec" id="btnRestart" type="button">Почати вимірювання спочатку</button><button id="btnFinish" type="button" disabled>Завершити роботу</button></div></div>
+      <div class="card"><h3>Результати вимірювань</h3><div id="tbl"></div></div>
+      <div class="card rep" id="rep"></div>
+      <div class="card hide" id="done"></div>
+      <div class="card"><h3>Довідка</h3>
+        <details><summary>Схема вимірювання й обробка</summary>
+        <svg viewBox="0 0 370 170" width="100%" style="max-width:380px;display:block;margin:8px auto" font-family="system-ui,sans-serif" font-size="12" role="img" aria-label="Принципова схема вимірювання навантажувальної характеристики">
+<g fill="none" stroke="#33475c" stroke-width="1.6"><path d="M40 40V60M40 110V140H300V120M300 60V30H198M162 30H40V40"/><path d="M130 30V70M130 100V140"/><path d="M130 30H162"/><path d="M130 30H198" opacity="0"/><circle cx="180" cy="30" r="18" fill="#fff"/><circle cx="130" cy="85" r="15" fill="#fff"/><rect x="28" y="60" width="24" height="50" fill="#fff"/><path d="M20 105L60 65" stroke-width="1.4"/><circle cx="300" cy="90" r="30" stroke-dasharray="2 3"/><rect x="284" y="74" width="32" height="32" fill="#1f3b5c"/></g>
+<g fill="none" stroke="#33475c" stroke-width="1.6"><path d="M198 30H300"/><path d="M130 30H162"/></g>
+<text x="180" y="35" text-anchor="middle" font-size="15" fill="#33475c">A</text><text x="130" y="90" text-anchor="middle" font-size="15" fill="#33475c">V</text>
+<text x="40" y="158" text-anchor="middle" fill="#5d6b7a">банк опорів</text><text x="285" y="164" text-anchor="middle" fill="#5d6b7a">фотоелемент на столику</text>
+<text x="338" y="94" fill="#5d6b7a" font-size="10" text-anchor="middle">зонди</text>
+</svg>
+<p class="hint" style="text-align:center">Рис. Схема вимірювання навантажувальної характеристики: банк опорів, амперметр і фотоелемент – послідовно; вольтметр – паралельно фотоелементу. У режимах «I кз» і «U хх» банк опорів з кола виключено.</p>
+        <p class="hint">Режим «I кз»: мультиметр безпосередньо до фотоелемента, вимірюється струм короткого замикання. Режим «U хх»: вимірюється напруга холостого ходу. Режим «Навантаження»: у ланцюг вмикається банк опорів; змінюючи опір від великого до малого, знімаємо навантажувальну характеристику від U<sub>хх</sub> до 0. Площу елемента знайдіть штангенциркулем.</p>
+        <p class="hint">Обробка: j = I/S; FF = P<sub>max</sub>/(U<sub>хх</sub>·I<sub>кз</sub>); η = P<sub>max</sub>/(E·S) = FF·U<sub>хх</sub>·I<sub>кз</sub>/(E·S), де E – освітленість на столику. Освітленість при висоті лампи h змінюється як 1/h² (див. паспорт лампи у завданні).</p></details></div>
+      <div class="card"><h3>Журнал</h3><div id="blog"></div></div>
+    </div>
+  </div>
+</section>
+</main>
+<footer id="foot"></footer>
+
+<script src="../../site.js"></script>
+<script src="config.js"></script>
+<script src="../settings.js"></script>
+<script>
+'use strict';
+const Q=new URLSearchParams(location.search);
+const SPEED=parseFloat(Q.get('speed'))||1, DEBUG=Q.get('debug')==='1';
+const $=id=>document.getElementById(id);
+const fmt=(x,d=1)=>Number(x).toFixed(d).replace('.',',');
+const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const LAB=3;
+let CFG=null, MODE='demo';
+const ST={student:null,cell:null,device:null,h:30,data:null,finished:false,sub:1};
+const P=k=>CFG.params[k];
+const VT0=0.025852, KB_EV=8.617e-5, EG=1.12;
+
+/* ================= зв'язок з таблицею (так само, як у Лаб 1–2) ================= */
+const SURL=()=>(window.SETTINGS&&window.SETTINGS.script_url)||'';
+let flushing=false;
+function Q_(){try{return JSON.parse(localStorage.getItem('lab3_queue')||'[]')}catch(e){return window.__q3||[]}}
+function saveQ(q){window.__q3=q;try{localStorage.setItem('lab3_queue',JSON.stringify(q))}catch(e){}}
+function setStatus(){
+  const s=$('status'),n=Q_().length;
+  if(MODE==='demo'){s.textContent='Демо-режим: дані не записуються в таблицю';s.className='demo'}
+  else if(n){s.textContent='Таблиця: у черзі '+n;s.className='queue'}
+  else{s.textContent='Таблиця: підключено';s.className='live'}
+}
+function logRow(sheet,row){
+  if(MODE==='demo')return;
+  row.ts=new Date().toISOString();row.student=ST.student&&ST.student.id;
+  const q=Q_();q.push({lab:LAB,sheet,row});saveQ(q);setStatus();flush();
+}
+async function flush(){
+  if(flushing||MODE==='demo')return;flushing=true;
+  try{let q=Q_();
+    while(q.length){
+      const r=await fetch(SURL(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(q[0])});
+      const j=await r.json();if(!j.ok)throw new Error(j.error);
+      q=Q_();q.shift();saveQ(q);setStatus();}
+  }catch(e){}
+  flushing=false;setStatus();
+}
+function curYear(st){const d=new Date(),y=d.getFullYear(),m=d.getMonth()+1,a=(m>=(+st||9))?y:y-1;return a+'/'+String(a+1).slice(2)}
+function normalize(r){
+  if(r.params&&r.cells)return r;
+  let year=r.year,studs=r.students||[];
+  if(!year){  /* резервний config.js: рахуємо варіанти тут, як це робить Code.gs */
+    year=curYear((r.settings||{}).year_start_month);
+    const vs=r.variants||[];
+    const mk=s=>{const row=vs.find(v=>String(v.variant)===String(s.variant));const v={};
+      if(row)Object.keys(row).forEach(k=>{const m=/^lab_?(\d+)$/i.exec(k);if(m&&String(row[k])!=='')v[+m[1]]=row[k]});
+      return{id:s.id,group:s.group,name:s.name,variants:v}};
+    const real=studs.filter(s=>String(s.year)===year),test=studs.filter(s=>String(s.year)==='усі');
+    studs=real.slice();if(!real.length||+(r.settings||{}).show_test_always===1)studs=studs.concat(test);
+    studs=studs.map(mk);
+  }
+  const c=Object.assign({},r.lab);c.year=year;c.students=studs;return c;
+}
+function fillMissing(c){
+  const fb=window.CONFIG_FALLBACK&&window.CONFIG_FALLBACK.lab;if(!fb)return c;
+  if(!c.cells||!c.cells.length)c.cells=fb.cells;
+  c.params=c.params||{};Object.keys(fb.params||{}).forEach(k=>{if(c.params[k]===undefined||c.params[k]==='')c.params[k]=fb.params[k]});
+  return c;
+}
+async function loadConfig(){
+  if(SURL()){
+    try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),10000);
+      const r=await fetch(SURL()+'?action=config&lab='+LAB,{cache:'no-store',signal:ac.signal});clearTimeout(to);
+      const raw=await r.json();if(raw.error)throw new Error(raw.error);CFG=fillMissing(normalize(raw));MODE='live';
+      try{localStorage.setItem('lab3_cfg',JSON.stringify(CFG))}catch(e){}return}
+    catch(e){MODE='offline'}
+    try{const c=JSON.parse(localStorage.getItem('lab3_cfg')||'null');if(c&&c.cells){CFG=fillMissing(c);return}}catch(e){}
+  }
+  CFG=fillMissing(normalize(window.CONFIG_FALLBACK||{}));
+  if(!CFG.cells)throw new Error('Немає config.js');
+}
+
+/* ================= ФІЗИЧНА МОДЕЛЬ ФЕП =================
+   Усе, що описує «виріб», зібрано в одному об'єкті DEVICE:
+     lx_mm, ly_mm  – розміри; jsc – густина фотоструму при E_ref (мА/см²);
+     j0 – густина струму насичення (А/см²); n – коефіцієнт неідеальності;
+     rs, rsh – питомі послідовний і шунтувальний опори (Ом·см²).
+   Зараз DEVICE береться готовим з аркуша «Л3_Елементи». Коли з'явиться технологічна частина (дифузія, металізація,
+   фотолітографія), ЄДИНЕ місце, яке треба змінити – deviceFromTech() нижче: вона має обчислити ці параметри
+   з технологічних режимів (напр. rs з поверхневого опору й геометрії контактної сітки, j0 і rsh – з температури/часу
+   дифузії і дефектів, jsc – з глибини переходу й просвітлення). Вимірювальна частина далі нічого про технологію не знає. */
+function deviceFromRecord(rec){
+  return {id:rec.id,label:rec.label,lx_mm:+rec.lx_mm,ly_mm:+rec.ly_mm,jsc:+rec.jsc_ma_cm2,j0:+rec.j0_a_cm2,n:+rec.n,rs:+rec.rs_ohm_cm2,rsh:+rec.rsh_ohm_cm2};
+}
+function deviceFromTech(/* tech */){ /* МІСЦЕ ДЛЯ МАЙБУТНЬОЇ ТЕХНОЛОГІЧНОЇ ЧАСТИНИ */ return null; }
+const areaCm2=d=>d.lx_mm*d.ly_mm/100;
+/* стан довкілля для моделі: E – освітленість (Вт/м²), T – температура елемента (°C) */
+function physics(d,E,T){
+  const S=areaCm2(d),Tk=T+273.15,r=Tk/298.15;
+  const Iph=d.jsc*S/1000*(E/(+P('irradiance_wm2')))*(1+(+P('tc_isc_pct_k'))/100*(T-25));
+  const I0=d.j0*S*Math.pow(r,3)*Math.exp(EG/KB_EV*(1/298.15-1/Tk));
+  return{S,Iph,I0,n:d.n,Vt:KB_EV*Tk,Rs:d.rs/S,Rsh:d.rsh/S};
+}
+/* струм при заданому опорі навантаження R (Ом, включно з приладом) */
+function solveR(ph,R){
+  if(ph.Iph<=0)return 0;
+  const g=I=>{const Rt=R+ph.Rs;return ph.Iph-ph.I0*(Math.exp(Math.min(I*Rt/(ph.n*ph.Vt),80))-1)-I*Rt/ph.Rsh-I};
+  let lo=0,hi=ph.Iph;if(g(hi)>0)return hi;
+  for(let i=0;i<70;i++){const m=(lo+hi)/2;if(g(m)>0)lo=m;else hi=m}
+  return(lo+hi)/2;
+}
+function solveUoc(ph){
+  if(ph.Iph<=0)return 0;
+  let lo=0,hi=1.2;
+  for(let i=0;i<70;i++){const m=(lo+hi)/2;const c=ph.Iph-ph.I0*(Math.exp(m/(ph.n*ph.Vt))-1)-m/ph.Rsh;if(c>0)lo=m;else hi=m}
+  return(lo+hi)/2;
+}
+function truth(d,E,T){ /* «справжні» значення для режиму налагодження */
+  const ph=physics(d,E,T),Isc=solveR(ph,0),Uoc=solveUoc(ph);let Pm=0;
+  for(let u=0;u<Uoc;u+=Uoc/200){const I=solveR(ph,u/Math.max(1e-9,(()=>{let a=0,b=ph.Iph;for(let i=0;i<50;i++){const m=(a+b)/2;const v=ph.Iph-ph.I0*(Math.exp(Math.min((u+m*ph.Rs)/(ph.n*ph.Vt),80))-1)-(u+m*ph.Rs)/ph.Rsh-m;if(v>0)a=m;else b=m}return(a+b)/2})()));void I}
+  /* максимум потужності – прямим перебором по струму */
+  for(let k=1;k<400;k++){const I=Isc*k/400;let a=0,b=Uoc*1.2;
+    for(let i=0;i<50;i++){const m=(a+b)/2;const v=ph.Iph-ph.I0*(Math.exp(Math.min((m+I*ph.Rs)/(ph.n*ph.Vt),80))-1)-(m+I*ph.Rs)/ph.Rsh-I;if(v>0)a=m;else b=m}
+    Pm=Math.max(Pm,I*a)}
+  return{Isc,Uoc,Pm,FF:Pm/(Uoc*Isc||1),eta:Pm/(E*ph.S/1e4)*100,S:ph.S};
+}
+
+/* ================= стенд ================= */
+const CMAXinit=()=>30;
+const BN={lampOn:false,lampT:0,lampF:0,h:30,probes:false,cool:false,mode:3,dig:[0,0,0,0,0,0,0],T:25,cal:null,jaw:null,kind:'L',busy:false,lcd:{I:null,U:null}};
+const DW=[100000,10000,1000,100,10,1,0.1];
+const Rbank=()=>BN.dig.reduce((s,d,i)=>s+d*DW[i],0);
+const Eset=()=>(+P('irradiance_wm2'))*Math.pow(+P('lamp_h0_cm')/BN.h,2);
+const Eeff=()=>Eset()*BN.lampF;
+function say(t,cls){const s=$('say');s.textContent=t;s.style.background=cls==='bad'?'#fde8e6':cls==='ok'?'#e3f5ea':'#fff8e6'}
+function jLoad(){try{return JSON.parse(localStorage.getItem('lab3_journal_'+ST.student.id)||'[]')}catch(e){return[]}}
+function jAdd(text,sheetRow){
+  const t=new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const L=jLoad();L.push(t+'  '+text);while(L.length>300)L.shift();
+  try{localStorage.setItem('lab3_journal_'+ST.student.id,JSON.stringify(L))}catch(e){}
+  jRender();
+  if(sheetRow)logRow('Вимірювання',Object.assign({cell:ST.cell.id,h_cm:BN.h,lamp_pct:Math.round(BN.lampF*100),T_c:+BN.T.toFixed(1)},sheetRow));
+}
+function jRender(){const b=$('blog');b.innerHTML=jLoad().map(x=>x.replace(/&/g,'&amp;').replace(/</g,'&lt;')).join('<br>');b.scrollTop=b.scrollHeight}
+
+function tick(dt){
+  if(BN.lampOn){BN.lampT+=dt;BN.lampF=1-Math.exp(-BN.lampT/(+P('lamp_warmup_s')/3))}
+  else{BN.lampT=0;BN.lampF*=Math.exp(-dt/2);if(BN.lampF<0.001)BN.lampF=0}
+  const Tn=+P('stage_temp_c');let tgt,tau;
+  if(BN.cool){tgt=Tn;tau=+P('cool_tau_s')}else if(BN.lampOn){tgt=+P('heat_max_c');tau=+P('heat_tau_s')}else{tgt=Tn;tau=+P('heat_tau_s')*1.5}
+  BN.T+=(tgt-BN.T)*(1-Math.exp(-dt/tau));
+}
+function readings(){
+  const d=ST.device;if(!d)return{I:null,U:null};
+  const E=Eeff()*(1+(+P('lamp_ripple_pct'))/100*gauss());
+  const ph=physics(d,Math.max(E,0),BN.T),RA=+P('ammeter_ohm');
+  const dark=!BN.probes;
+  let I=null,U=null;
+  const nz=(v,fl)=>v*(1+(+P('meter_noise_pct'))/100*gauss())+fl*gauss();
+  const flI=(+P('meter_noise_floor_ua'))/1e6,flU=(+P('meter_noise_floor_mv'))/1e3;
+  if(BN.mode===1){I=dark?0:solveR(ph,RA);I=nz(I,flI)}
+  else if(BN.mode===2){U=dark?0:solveUoc(ph);U=nz(U,flU)}
+  else{const R=Rbank()+(+P('bank_contact_ohm'))+RA;
+    if(dark){I=0;U=0}else{I=solveR(ph,R);U=I*R}
+    I=nz(I,flI);U=nz(U,flU)}
+  return{I,U};
+}
+/* форматування показів приладів: автодіапазон */
+function fmtI(I){if(I===null)return{v:'– – –',u:''};const a=Math.abs(I);
+  if(a<1e-3)return{v:fmt(I*1e6,1),u:'мкА',val:Math.round(I*1e7)/1e7};
+  return{v:fmt(I*1e3,a<0.01?4:a<0.1?3:2),u:'мА',val:Math.round(I*1e6)/1e6}}
+function fmtU(U){if(U===null)return{v:'– – –',u:''};return{v:fmt(U*1e3,1),u:'мВ',val:Math.round(U*1e4)/1e4}}
+
+/* ---------- графіка стенду ---------- */
+function buildScene(){
+  const d=ST.device,mx=Math.max(d.lx_mm,d.ly_mm),cw=118*d.lx_mm/mx,ch=118*d.ly_mm/mx;
+  const cx=405-cw/2,cy=86-ch/2;
+  let fingers='';const nf=Math.max(4,Math.round(cw/9));
+  for(let i=1;i<=nf;i++){const x=cx+10+(cw-14)*i/(nf+1);fingers+='<line x1="'+x.toFixed(1)+'" y1="'+(cy+2)+'" x2="'+x.toFixed(1)+'" y2="'+(cy+ch-2)+'" stroke="#c9d1da" stroke-width="1.3"/>'}
+  const dg=[0,1,2,3,4,5,6].map(i=>{const x=332+i*41+(i===6?9:0);
+    return '<text class="sm" x="'+(x+18)+'" y="293" text-anchor="middle" style="font-size:9.5px">×'+['100к','10к','1к','100','10','1','0,1'][i]+'</text>'+
+    '<g class="arr dgb" data-act="dgU'+i+'"><rect x="'+x+'" y="298" width="36" height="18" rx="4"/><text x="'+(x+18)+'" y="311" text-anchor="middle">▲</text></g>'+
+    '<rect x="'+x+'" y="319" width="36" height="38" rx="5" fill="#0c1a14"/><text id="dg'+i+'" class="lcdT" x="'+(x+18)+'" y="347" text-anchor="middle">0</text>'+
+    '<g class="arr dgb" data-act="dgD'+i+'"><rect x="'+x+'" y="360" width="36" height="18" rx="4"/><text x="'+(x+18)+'" y="373" text-anchor="middle">▼</text></g>'}).join('');
+  $('scene').innerHTML=
+  sizeScene(d,mx,fingers)+'<g id="gElec">'+
+  /* лампа */
+  '<g id="lampG"><rect x="196" y="0" width="5" height="190" fill="#9aa7b4"/>'+
+  '<g id="lampBody" style="cursor:grab;touch-action:none"><rect x="70" y="0" width="126" height="36" rx="8" fill="#3b4552"/><rect x="190" y="12" width="12" height="8" fill="#6f7b88"/><ellipse cx="133" cy="37" rx="52" ry="6" fill="#f4e7a8" id="glass"/>'+
+  '<text x="133" y="22" fill="#fff" font-size="12" font-weight="600" text-anchor="middle" font-family="system-ui,sans-serif" style="pointer-events:none">лампа А</text>'+
+  '<polygon id="beam" points="90,40 176,40 258,190 2,190" fill="#ffe27a" opacity="0"/></g></g>'+
+  '<g id="dimG" opacity="0" style="transition:opacity .3s"><line id="dimL" x1="28" x2="28" y1="60" y2="180" stroke="#c0392b" stroke-width="1.5"/><line id="dimT" x1="22" x2="34" y1="60" y2="60" stroke="#c0392b" stroke-width="1.5"/><line x1="22" x2="34" y1="180" y2="180" stroke="#c0392b" stroke-width="1.5"/><text id="dimTxt" class="lbl" x="22" y="120" text-anchor="middle" style="fill:#c0392b" transform="rotate(-90 22 120)">28 см</text></g>'+
+  /* столик */
+  '<rect x="14" y="190" width="272" height="28" rx="3" fill="#8a97a6"/><line id="pipe" x1="26" y1="204" x2="274" y2="204" stroke="#aab4be" stroke-width="5" stroke-linecap="round"/>'+
+  '<rect x="286" y="198" width="22" height="12" fill="#aab4be" id="pipeOut"/>'+
+  '<rect x="82" y="178" width="96" height="12" rx="2" fill="#a9bfd8" stroke="#5d7390"/>'+
+  '<g id="needles">'+[108,130,152].map(x=>'<line x1="'+x+'" y1="150" x2="'+x+'" y2="179" stroke="#333" stroke-width="2.2"/><circle cx="'+x+'" cy="149" r="4" fill="#c0392b"/>').join('')+'<text class="sm" x="130" y="136" text-anchor="middle" style="font-size:10px">контактні зонди</text></g>'+
+  '<text class="lbl" x="150" y="236" text-anchor="middle">вимірювальний столик з водяним охолодженням</text>'+
+  '<g class="btn off" data-act="probe" id="bProbe"><rect x="14" y="244" width="136" height="24" rx="6"/><text x="82" y="261" text-anchor="middle">Зонди: підняті</text></g>'+
+  '<g class="btn off" data-act="cool" id="bCool"><rect x="158" y="244" width="128" height="24" rx="6"/><text x="222" y="261" text-anchor="middle">Охолодж.: ВИМК</text></g>'+
+  /* керування лампою */
+  '<rect x="206" y="6" width="94" height="108" rx="8" fill="#f4f7fa" stroke="#c4ced8"/>'+
+  '<text class="lbl" x="253" y="23" text-anchor="middle">Лампа</text>'+
+  '<g data-act="lamp" id="bLamp" style="cursor:pointer"><rect id="tgTrack" x="226" y="34" width="54" height="26" rx="13" fill="#111" stroke="#000"/><circle id="tgKnob" cx="239" cy="47" r="10" fill="#fff"/><text id="tgTxt" x="253" y="80" class="lbl" text-anchor="middle" font-size="12">ВИМК</text></g>'+
+  '<text id="lampSt" class="sm" x="253" y="100" text-anchor="middle">вимкнена</text>'+
+  /* вигляд зверху */
+  '<rect x="326" y="6" width="156" height="160" rx="8" fill="#f4f7fa" stroke="#c4ced8"/><text class="lbl" x="404" y="22" text-anchor="middle">Вигляд зверху</text>'+
+  '<rect x="'+cx.toFixed(1)+'" y="'+cy.toFixed(1)+'" width="'+cw.toFixed(1)+'" height="'+ch.toFixed(1)+'" fill="#5b86b5" stroke="#34557c"/>'+
+  '<rect x="'+(cx).toFixed(1)+'" y="'+cy.toFixed(1)+'" width="8" height="'+ch.toFixed(1)+'" fill="#c9d1da"/>'+fingers+
+  [0.2,0.5,0.8].map((f,i)=>'<circle class="pd" cx="'+(cx+4).toFixed(1)+'" cy="'+(cy+ch*f).toFixed(1)+'" r="3.4" fill="#888" stroke="#333"/>').join('')+
+  '<text id="areaTxt" class="sm" x="404" y="161" text-anchor="middle">'+esc(d.label)+'</text>'+
+  /* прилади */
+  '<text class="lbl" x="20" y="268" style="display:none"> </text>'+
+  '<rect x="14" y="282" width="150" height="74" rx="8" fill="#0c1a14"/><text class="sm" x="22" y="297" style="fill:#7fb79a">СТРУМ</text><text id="lcdI" class="lcdT" x="156" y="330" text-anchor="end">– – –</text><text id="lcdIu" class="sm" x="156" y="349" text-anchor="end" style="fill:#7fb79a"> </text>'+
+  '<rect x="172" y="282" width="150" height="74" rx="8" fill="#0c1a14"/><text class="sm" x="180" y="297" style="fill:#7fb79a">НАПРУГА</text><text id="lcdU" class="lcdT" x="314" y="330" text-anchor="end">– – –</text><text id="lcdUu" class="sm" x="314" y="349" text-anchor="end" style="fill:#7fb79a"> </text>'+
+  '<g class="btn" data-act="m1" id="bM1"><rect x="14" y="366" width="96" height="26" rx="6"/><text x="62" y="383" text-anchor="middle">I кз</text></g>'+
+  '<g class="btn" data-act="m2" id="bM2"><rect x="116" y="366" width="96" height="26" rx="6"/><text x="164" y="383" text-anchor="middle">U хх</text></g>'+
+  '<g class="btn" data-act="m3" id="bM3"><rect x="218" y="366" width="104" height="26" rx="6"/><text x="270" y="383" text-anchor="middle">Навантаження</text></g>'+
+  '<g class="btn" data-act="add" id="bAdd"><rect x="14" y="402" width="308" height="34" rx="7"/><text x="168" y="424" text-anchor="middle" font-size="14">Додати відлік</text></g>'+
+  '<text id="modeHint" class="sm" x="14" y="454"></text>'+
+  '<g id="thermo" transform="translate(0,-9)"><rect x="340" y="178" width="10" height="74" rx="5" fill="#fff" stroke="#8a97a6"/><circle cx="345" cy="260" r="9" fill="#fff" stroke="#8a97a6" id="thBulbBg"/>'+
+  '<circle id="thBulb" cx="345" cy="260" r="6.5" fill="#2d8fd5"/><rect id="thCol" x="343" y="230" width="4" height="22" fill="#2d8fd5"/>'+
+  [20,30,40,50].map(t=>{const y=252-(t-20)/30*72;return '<line x1="351" x2="357" y1="'+y+'" y2="'+y+'" stroke="#5d6b7a"/><text x="360" y="'+(y+3)+'" class="sm" style="font-size:9px">'+t+'</text>'}).join('')+
+  '<text id="thVal" class="lcdT" x="392" y="206" style="fill:#1b6e3c;font-size:20px">25,0 °C</text><text class="sm" x="392" y="224">температура столика</text><text id="thWarn" class="lbl" x="392" y="244" style="fill:#c0392b;font-size:12px"> </text></g>'+
+  /* банк опорів */
+  '<rect x="326" y="276" width="308" height="190" rx="8" fill="#f4f7fa" stroke="#c4ced8"/><text class="lbl" x="480" y="291" text-anchor="middle" style="display:none"> </text>'+
+  '<text class="lbl" x="334" y="271">Банк опорів, Ом</text>'+dg+'<circle cx="579.5" cy="353" r="3.4" fill="#0c1a14"/>'+
+  '<text id="rTxt" class="lbl" x="480" y="402" text-anchor="middle" font-size="15">R = 0,0 Ом</text>'+
+  '<text id="rHint" class="sm" x="480" y="424" text-anchor="middle">діє лише в режимі «Навантаження»</text>'+
+  '<text class="sm" x="480" y="442" text-anchor="middle" id="tTxt"></text>'+
+  '<text class="sm" x="480" y="458" text-anchor="middle" id="eTxt"></text></g>';
+}
+let SZ=null;const OPEN=1.12;
+function sizeScene(d,mx,fingers){
+  const cw=250*d.lx_mm/mx,ch=250*d.ly_mm/mx,cx=150-cw/2+10,cy=190-ch/2;let f='';const nf=Math.max(5,Math.round(cw/14));
+  for(let i=1;i<=nf;i++){const x=cx+16+(cw-22)*i/(nf+1);f+='<line x1="'+x.toFixed(1)+'" y1="'+(cy+3).toFixed(1)+'" x2="'+x.toFixed(1)+'" y2="'+(cy+ch-3).toFixed(1)+'" stroke="#c9d1da" stroke-width="2"/>'}
+  SZ={cx:cx,cy:cy,cw:cw,ch:ch,scL:cw/d.lx_mm,scW:ch/d.ly_mm};
+  const jb='fill="#aab4be" stroke="#5d6b7a"',jf='fill="#8a97a6" stroke="#5d6b7a"';
+  const by=cy+ch+16,bx=cx+cw+16,Lend=cx+cw*OPEN+26,jt=cy+ch-Math.max(46,0.6*ch),jh=by+12-jt,jl=cx+cw-Math.max(46,0.6*cw),jw=bx+12-jl;
+  /* горизонтальний штангенциркуль (довжина): нерухома губка біля лівого краю, рухома – переміщується */
+  const gL='<g id="calGL"><rect x="'+(cx-8)+'" y="'+by+'" width="'+(Lend-cx+8).toFixed(1)+'" height="12" rx="2" fill="#d5dde5" stroke="#8a97a6"/>'+
+    '<rect x="'+(cx-9)+'" y="'+jt.toFixed(1)+'" width="9" height="'+jh.toFixed(1)+'" '+jf+'/>'+
+    '<g id="calJawL"><rect x="0" y="'+jt.toFixed(1)+'" width="9" height="'+jh.toFixed(1)+'" '+jf+' transform="translate('+cx+',0)"/><rect x="0" y="'+(by-6)+'" width="26" height="24" rx="3" '+jb+' transform="translate('+cx+',0)"/></g></g>';
+  const gW='<g id="calGW"><rect x="'+bx+'" y="'+(cy-8)+'" width="12" height="'+(ch*OPEN+30).toFixed(1)+'" rx="2" fill="#d5dde5" stroke="#8a97a6"/>'+
+    '<rect x="'+jl.toFixed(1)+'" y="'+(cy-9)+'" width="'+jw.toFixed(1)+'" height="9" '+jf+'/>'+
+    '<g id="calJawW"><rect x="'+jl.toFixed(1)+'" y="0" width="'+jw.toFixed(1)+'" height="9" '+jf+' transform="translate(0,'+cy+')"/><rect x="'+(bx-6)+'" y="0" width="24" height="26" rx="3" '+jb+' transform="translate(0,'+cy+')"/></g></g>';
+  return '<g id="gSize">'+
+  '<rect x="10" y="10" width="360" height="450" rx="8" fill="#f4f7fa" stroke="#c4ced8"/><text class="lbl" x="190" y="30" text-anchor="middle">Фотоелемент (вигляд зверху)</text>'+
+  '<rect x="'+cx.toFixed(1)+'" y="'+cy.toFixed(1)+'" width="'+cw.toFixed(1)+'" height="'+ch.toFixed(1)+'" fill="#5b86b5" stroke="#34557c"/><rect x="'+cx.toFixed(1)+'" y="'+cy.toFixed(1)+'" width="14" height="'+ch.toFixed(1)+'" fill="#c9d1da"/>'+f+gL+gW+
+  '<text class="sm" x="190" y="432" text-anchor="middle">'+esc(d.label)+'</text>'+
+  '<text class="sm" x="190" y="448" text-anchor="middle">Довжина – уздовж шини, ширина – впоперек</text>'+
+  '<rect x="390" y="10" width="240" height="250" rx="8" fill="#f4f7fa" stroke="#c4ced8"/><text class="lbl" x="510" y="30" text-anchor="middle">Штангенциркуль</text>'+
+  '<rect x="406" y="44" width="208" height="56" rx="6" fill="#0c1a14"/><text id="calT" class="lcdT" x="510" y="82" text-anchor="middle" font-size="26">– – –</text>'+
+  '<text id="calK" class="sm" x="510" y="118" text-anchor="middle"> </text>'+
+  '<g class="btn" data-act="calL"><rect x="406" y="132" width="100" height="30" rx="6"/><text x="456" y="152" text-anchor="middle">Довжина</text></g>'+
+  '<g class="btn" data-act="calW"><rect x="514" y="132" width="100" height="30" rx="6"/><text x="564" y="152" text-anchor="middle">Ширина</text></g>'+
+  '<g class="btn" data-act="calRec" id="bCalRec"><rect x="406" y="176" width="208" height="34" rx="7"/><text x="510" y="198" text-anchor="middle" font-size="14">Записати розмір</text></g>'+
+  '<text id="calRes" class="sm" x="510" y="226" text-anchor="middle"> </text>'+
+  '<text id="calHint" class="sm" x="510" y="246" text-anchor="middle">Оберіть: довжина або ширина</text>'+
+  '</g>';
+}
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function setBtn(id,on,text){const g=$(id);if(!g)return;g.classList.toggle('on',!!on);g.classList.toggle('off',!on);if(text!==undefined)g.querySelector('text').textContent=text}
+function applySub(){
+  const a=ST.sub===1;$('chartCard').classList.toggle('hide',a);$('gSize').style.display=a?'':'none';$('gElec').style.display=a?'none':'';
+  $('btnNext').classList.toggle('hide',!a);$('btnBack').classList.toggle('hide',a||ST.finished);$('btnFinish').classList.toggle('hide',a);
+  $('btnNext').disabled=!(ST.data.L&&ST.data.W);
+}
+const SHOWDIM=ms=>{BN.dimUntil=performance.now()+ms};
+function updScene(){
+  const gy=Math.round(172-2.9*BN.h),yl=gy-37;   /* низ скла лампи: відстань h см до панелі (масштаб 2,9 px/см) */
+  $('lampBody').setAttribute('transform','translate(0,'+yl+')');
+  const b=$('beam');b.setAttribute('points','90,40 176,40 258,'+(190-yl)+' 2,'+(190-yl));b.setAttribute('opacity',(0.5*BN.lampF).toFixed(2));
+  $('dimG').setAttribute('opacity',(BN.drag||performance.now()<(BN.dimUntil||0))?1:0);
+  $('dimL').setAttribute('y1',gy+6);$('dimT').setAttribute('y1',gy+6);$('dimT').setAttribute('y2',gy+6);
+  const dm=(gy+6+180)/2;$('dimTxt').setAttribute('y',dm);$('dimTxt').setAttribute('transform','rotate(-90 22 '+dm+')');$('dimTxt').textContent=BN.h+' см';
+  $('glass').setAttribute('fill',BN.lampF>0.05?'#fff3b0':'#9aa4ae');
+  $('tgTrack').setAttribute('fill',BN.lampOn?'#2a9d5c':'#111');$('tgKnob').setAttribute('cx',BN.lampOn?267:239);$('tgTxt').textContent=BN.lampOn?'УВІМК':'ВИМК';
+  /* відстань показується лише розмірною лінією */
+  $('lampSt').textContent=!BN.lampOn?(BN.lampF>0.02?'гасне…':'вимкнена'):(BN.lampF>=0.97?'на режимі':'прогрів '+Math.round(BN.lampF*100)+' %');
+  $('needles').setAttribute('transform','translate(0,'+(BN.probes?0:-16)+')');
+  [...document.querySelectorAll('.pd')].forEach(c=>c.setAttribute('fill',BN.probes?'#2a9d5c':'#888'));
+  setBtn('bProbe',BN.probes,BN.probes?'Зонди: опущені':'Зонди: підняті');
+  setBtn('bCool',BN.cool,BN.cool?'Охолодж.: УВІМК':'Охолодж.: ВИМК');
+  $('pipe').setAttribute('stroke',BN.cool?'#2d8fd5':'#aab4be');$('pipeOut').setAttribute('fill',BN.cool?'#2d8fd5':'#aab4be');
+  setBtn('bM1',BN.mode===1);setBtn('bM2',BN.mode===2);setBtn('bM3',BN.mode===3);
+  BN.dig.forEach((v,i)=>$('dg'+i).textContent=v);
+  document.querySelectorAll('.dgb').forEach(g=>g.classList.toggle('dis',BN.mode!==3));
+  $('rTxt').textContent='R = '+fmt(Rbank(),1)+' Ом';
+  $('modeHint').textContent=BN.mode===1?'Режим I кз: мультиметр безпосередньо на елементі':BN.mode===2?'Режим U хх: напруга холостого ходу':'Режим навантаження: елемент – банк опорів – амперметр';
+  {const over=BN.T>(+(P('overheat_c')||30)),col=over?'#c0392b':'#2d8fd5',fr=Math.max(0,Math.min(1,(BN.T-20)/30)),h=3+72*fr;
+   $('thCol').setAttribute('y',(252-h).toFixed(1));$('thCol').setAttribute('height',h.toFixed(1));$('thCol').setAttribute('fill',col);$('thBulb').setAttribute('fill',col);
+   $('thVal').textContent=fmt(BN.T,1)+' °C';$('thVal').style.fill=over?'#c0392b':'#1b6e3c';
+   $('thWarn').textContent=over?(BN.cool?'Перегрів! Столик охолоджується…':'Перегрів! Увімкніть охолодження'):' ';}
+  $('eTxt').textContent=DEBUG||isTest()?'[тест] E на столику: '+fmt(Eeff(),0)+' Вт/м²':'';
+  const bc=$('bCalRec');if(bc)bc.classList.toggle('dis',!BN.cal||BN.busy);if(!BN.busy)drawJaw();
+  if(!BN.busy)$('calT').textContent=BN.cal?fmt(BN.cal.val,2)+' мм':'– – –';$('calK').textContent=BN.cal?(BN.cal.kind==='L'?'довжина':'ширина'):' ';
+}
+function updLCD(){
+  const r=readings(),i=fmtI(r.I),u=fmtU(r.U);
+  BN.lcd={I:r.I===null?null:i.val,U:r.U===null?null:u.val};
+  $('lcdI').textContent=i.v;$('lcdIu').textContent=i.u;$('lcdU').textContent=u.v;$('lcdUu').textContent=u.u;
+}
+const isTest=()=>ST.student&&String(ST.student.year||'')==='усі'||(ST.student&&ST.student.id==='test');
+
+/* ---------- дії на стенді ---------- */
+function act(a){
+  if(ST.finished&&a!=='calL'&&a!=='calW')return;
+  if(a==='lamp'){BN.lampOn=!BN.lampOn;jAdd('Лампа '+(BN.lampOn?'увімкнена':'вимкнена'),{event:BN.lampOn?'lamp_on':'lamp_off'});say(BN.lampOn?'Лампа прогрівається: зачекайте, поки вийде на режим (індикатор під кнопкою).':'Лампу вимкнено.')}
+  else if(a==='hU'||a==='hD'){const n=BN.h+(a==='hU'?1:-1);if(n>=+P('lamp_h_min_cm')&&n<=+P('lamp_h_max_cm')){BN.h=n;SHOWDIM(1800);hDeb()}}
+  else if(a==='probe'){BN.probes=!BN.probes;jAdd('Зонди '+(BN.probes?'опущено на контакти':'піднято'),{event:BN.probes?'probes_down':'probes_up'})}
+  else if(a==='cool'){BN.cool=!BN.cool;jAdd('Охолодження столика '+(BN.cool?'увімкнено':'вимкнено'),{event:BN.cool?'cool_on':'cool_off'})}
+  else if(a==='m1'||a==='m2'||a==='m3'){BN.mode=+a[1];jAdd('Режим: '+['I кз','U хх','навантаження'][BN.mode-1],{event:'mode',value:BN.mode})}
+  else if(/^dg[UD]\d$/.test(a)){if(BN.mode!==3){say('Банк опорів задіяно лише в режимі «Навантаження».');return}
+    const i=+a[3],s=a[2]==='U'?1:-1;BN.dig[i]=(BN.dig[i]+s+10)%10;const w=lampWarn();if(w.length)say('Покази не зміняться, поки не виконано умови: '+w.join(', ')+'.','bad')}
+  else if(a==='add')addReading();
+  else if(a==='calL'||a==='calW'){if(BN.busy)return;calMeasure(a==='calL'?'L':'W');return}
+  else if(a==='calRec'){if(!BN.cal||BN.busy)return;ST.data[BN.cal.kind]=BN.cal.val;jAdd('Записано '+(BN.cal.kind==='L'?'довжину':'ширину')+': '+fmt(BN.cal.val,2)+' мм',{event:'size_added',param:BN.cal.kind,value:BN.cal.val});saveState();renderAll()}
+  updScene();updLCD();
+}
+function drawJaw(){
+  const k=BN.kind,z=SZ;if(!z)return;
+  if(BN.jaw==null){const d=ST.device;BN.jaw=d.lx_mm*OPEN}
+  $('calGL').style.display=k==='L'?'':'none';$('calGW').style.display=k==='W'?'':'none';
+  if(k==='L')$('calJawL').setAttribute('transform','translate('+(BN.jaw*z.scL)+',0)');
+  else $('calJawW').setAttribute('transform','translate(0,'+(BN.jaw*z.scW)+')');
+}
+function calMeasure(k){
+  const d=ST.device,tv=k==='L'?d.lx_mm:d.ly_mm,val=Math.round((tv+(+P('caliper_sd_mm'))*gauss())*100)/100;
+  BN.cal=null;BN.busy=true;BN.kind=k;BN.jaw=tv*OPEN;drawJaw();
+  $('calHint').textContent='Губки зсуваються…';
+  const t0=performance.now(),dur=1400,from=tv*OPEN,to=tv;
+  (function step(now){
+    const u=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-u,3),wob=u<1?Math.sin(u*14)*(1-u)*0.02*tv:0;
+    BN.jaw=Math.max(tv,from+(to-from)*e+wob);drawJaw();$('calT').textContent=fmt(BN.jaw,2)+' мм';
+    if(u<1)requestAnimationFrame(step);
+    else{BN.jaw=tv;drawJaw();BN.busy=false;BN.cal={kind:k,val};$('calHint').textContent='Губки зімкнуті – запишіть розмір';updLCD()}
+  })(t0);
+}
+let hTimer=null;function hDeb(){clearTimeout(hTimer);hTimer=setTimeout(()=>jAdd('Відстань лампи до панелі: '+BN.h+' см',{event:'height_set',value:BN.h}),800)}
+const hOut=()=>BN.h<+P('lamp_rec_min_cm')||BN.h>+P('lamp_rec_max_cm');
+function lampWarn(){
+  const w=[];
+  if(!BN.lampOn||BN.lampF<0.05)w.push('лампа вимкнена');
+  else if(BN.lampF<0.97)w.push('лампа ще не вийшла на режим ('+Math.round(BN.lampF*100)+' %)');
+  if(!BN.probes)w.push('зонди не опущені');
+  return w;
+}
+function addReading(){
+  if(!BN.probes){say('Спочатку опустіть зонди на контакти елемента.','bad');return}
+  if(!BN.lampOn){say('Лампа вимкнена – фотоелемент не освітлений.','bad');return}
+  const L=BN.lcd,flag=[];if(hOut())flag.push('h='+BN.h+' см поза '+P('lamp_rec_min_cm')+'–'+P('lamp_rec_max_cm'));if(BN.lampF<0.97)flag.push('лампа '+Math.round(BN.lampF*100)+' %');if(!BN.cool&&BN.T>(+P('stage_temp_c'))+1.5)flag.push('T='+fmt(BN.T,1)+' °C');
+  const d=ST.data;
+  if(BN.mode===1){if(L.I===null)return;d.isc={I:L.I};jAdd('I кз = '+fmtI(L.I).v+' '+fmtI(L.I).u+(flag.length?'  ('+flag.join(', ')+')':''),{event:'isc_added',param:'I_A',value:L.I,result:flag.join(';')});say('Записано струм короткого замикання.','ok')}
+  else if(BN.mode===2){if(L.U===null)return;d.uoc={U:L.U};jAdd('U хх = '+fmtU(L.U).v+' мВ'+(flag.length?'  ('+flag.join(', ')+')':''),{event:'uoc_added',param:'U_V',value:L.U,result:flag.join(';')});say('Записано напругу холостого ходу.','ok')}
+  else{if(L.U===null||L.I===null)return;
+    d.pts.push({U:L.U,I:L.I,R:Rbank(),T:+BN.T.toFixed(1),lamp:Math.round(BN.lampF*100)});d.pts.sort((a,b)=>b.U-a.U);
+    jAdd('Точка ВАХ: U = '+fmtU(L.U).v+' мВ, I = '+fmtI(L.I).v+' '+fmtI(L.I).u+', R = '+fmt(Rbank(),1)+' Ом'+(flag.length?'  ('+flag.join(', ')+')':''),{event:'point_added',param:'U_V;I_A',value:L.U+';'+L.I,result:flag.join(';')});
+    say('Відлік додано. Змінюйте опір і знімайте наступні точки (від U хх до 0).','ok')}
+  saveState();renderAll();
+}
+
+/* ---------- таблиці, графік, звіт ---------- */
+function areaMm2(){const d=ST.data;return d.L&&d.W?d.L*d.W:null}
+function checklist(){
+  const d=ST.data,mp=+P('min_points'),ok=(c,t)=>'<li>'+(c?'<span class="ok">✔</span> ':'☐ ')+t+'</li>';
+  const maxU=d.pts.length?Math.max(...d.pts.map(p=>p.U)):0,minU=d.pts.length?Math.min(...d.pts.map(p=>p.U)):1;
+  const full=d.pts.length>=mp&&d.uoc&&maxU>=d.uoc.U*0.9&&minU<=0.06;
+  return{html:ok(!!(d.L&&d.W),'крок 1: розміри елемента (довжина і ширина)')+ok(!!d.isc,'струм короткого замикання I кз')+ok(!!d.uoc,'напруга холостого ходу U хх')+
+    ok(full,'навантажувальна характеристика: щонайменше '+mp+' точок від U хх до ≈0 ('+d.pts.length+')'),done:!!(d.isc&&d.uoc&&d.L&&d.W&&full)};
+}
+function renderTable(){
+  const d=ST.data,rows=[];
+  rows.push('<tr><td>I кз</td><td colspan="2">'+(d.isc?fmtI(d.isc.I).v+' '+fmtI(d.isc.I).u:'–')+'</td><td></td></tr>');
+  rows.push('<tr><td>U хх</td><td colspan="2">'+(d.uoc?fmtU(d.uoc.U).v+' мВ':'–')+'</td><td></td></tr>');
+  rows.push('<tr><td>Довжина × ширина</td><td colspan="2">'+(d.L?fmt(d.L,2):'–')+' × '+(d.W?fmt(d.W,2):'–')+' мм</td><td></td></tr>');
+  let h='<table class="t"><tbody>'+rows.join('')+'</tbody></table>';
+  h+='<table class="t" style="margin-top:8px"><thead><tr><th>№</th><th>U, мВ</th><th>I</th><th></th></tr></thead><tbody>'+
+    d.pts.map((p,i)=>{const f=fmtI(p.I);return '<tr><td>'+(i+1)+'</td><td>'+fmt(p.U*1e3,1)+'</td><td>'+f.v+' '+f.u+'</td><td><button type="button" data-del="'+i+'" title="Видалити відлік">×</button></td></tr>'}).join('')+'</tbody></table>';
+  $('tbl').innerHTML=h;
+  $('tbl').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const p=d.pts.splice(+b.dataset.del,1)[0];jAdd('Видалено точку U = '+fmt(p.U*1e3,1)+' мВ',{event:'point_removed',param:'U_V',value:p.U});saveState();renderAll()});
+}
+function renderChart(){
+  const d=ST.data,W=560,H=300,m={l:54,r:14,t:14,b:40};
+  const pts=d.pts.slice();if(d.isc)pts.push({U:0,I:d.isc.I,_s:1});if(d.uoc)pts.push({U:d.uoc.U,I:0,_s:1});
+  const useU=pts.some(p=>Math.abs(p.I)>=1e-3),sc=useU?1e3:1e6,un=useU?'мА':'мкА';
+  const xmax=Math.max(0.1,...pts.map(p=>p.U))*1.08,ymax=Math.max(1e-6,...pts.map(p=>p.I))*sc*1.1;
+  const nice=v=>{const e=Math.pow(10,Math.floor(Math.log10(v))),f=v/e;return(f<=1?1:f<=2?2:f<=5?5:10)*e};
+  const xs=nice(xmax/6),ys=nice(ymax/5),XM=Math.ceil(xmax/xs)*xs,YM=Math.ceil(ymax/ys)*ys;
+  const X=u=>m.l+u/XM*(W-m.l-m.r),Y=i=>H-m.b-i/YM*(H-m.t-m.b);
+  let s='<svg id="chartSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="100%" font-family="system-ui,sans-serif"><rect width="'+W+'" height="'+H+'" fill="#fff"/>';
+  for(let u=0;u<=XM+1e-9;u+=xs)s+='<line x1="'+X(u)+'" x2="'+X(u)+'" y1="'+m.t+'" y2="'+(H-m.b)+'" stroke="#e3e8ee"/><text x="'+X(u)+'" y="'+(H-m.b+15)+'" font-size="11" text-anchor="middle" fill="#5d6b7a">'+fmt(u*1e3,0)+'</text>';
+  for(let i=0;i<=YM+1e-9;i+=ys)s+='<line y1="'+Y(i)+'" y2="'+Y(i)+'" x1="'+m.l+'" x2="'+(W-m.r)+'" stroke="#e3e8ee"/><text y="'+(Y(i)+4)+'" x="'+(m.l-6)+'" font-size="11" text-anchor="end" fill="#5d6b7a">'+fmt(i,i<1?2:ys<1?1:0)+'</text>';
+  s+='<line x1="'+m.l+'" x2="'+m.l+'" y1="'+m.t+'" y2="'+(H-m.b)+'" stroke="#33475c"/><line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+(H-m.b)+'" y2="'+(H-m.b)+'" stroke="#33475c"/>';
+  s+='<text x="'+(W/2)+'" y="'+(H-4)+'" font-size="12" text-anchor="middle" fill="#33475c">U, мВ</text><text transform="translate(12,'+(H/2)+') rotate(-90)" font-size="12" text-anchor="middle" fill="#33475c">I, '+un+'</text>';
+  const line=d.pts.concat(d.isc?[{U:0,I:d.isc.I}]:[]).concat(d.uoc?[{U:d.uoc.U,I:0}]:[]).sort((a,b)=>a.U-b.U);
+  if(line.length>1)s+='<polyline fill="none" stroke="#9db8d4" stroke-width="1.5" points="'+line.map(p=>X(p.U).toFixed(1)+','+Y(p.I*sc).toFixed(1)).join(' ')+'"/>';
+  pts.forEach(p=>{s+='<circle cx="'+X(p.U).toFixed(1)+'" cy="'+Y(p.I*sc).toFixed(1)+'" r="'+(p._s?5:3.6)+'" fill="'+(p._s?'#d98a1c':'#1f6fb2')+'"/>'});
+  s+='</svg>';
+  $('chart').innerHTML=s+'<p class="hint" style="margin:4px 0 0">Помаранчеві точки – I кз і U хх; сині – навантажувальна характеристика.</p>';
+}
+function renderRep(){
+  const d=ST.data,c=ST.cell;let h='<h3>Звіт про виконання</h3>';
+  h+='<p>Фотоелемент: <b>'+esc(c.label)+'</b>; відстань лампи до панелі: <b>'+BN.h+' см</b>.</p>';
+  h+='<p>I кз: <b>'+(d.isc?fmtI(d.isc.I).v+' '+fmtI(d.isc.I).u:'не виміряно')+'</b>; U хх: <b>'+(d.uoc?fmtU(d.uoc.U).v+' мВ':'не виміряно')+'</b>.</p>';
+  h+='<p>Розміри: <b>'+(d.L?fmt(d.L,2):'–')+' × '+(d.W?fmt(d.W,2):'–')+' мм</b>'+(areaMm2()?'; площа ≈ <b>'+fmt(areaMm2(),1)+' мм²</b>':'')+'.</p>';
+  h+='<p>Точок навантажувальної характеристики: <b>'+d.pts.length+'</b>.</p>';
+  if(hOut()&&(d.isc||d.uoc||d.pts.length))h+='<p style="color:var(--warn)">Відстань лампи ('+BN.h+' см) поза рекомендованими '+P('lamp_rec_min_cm')+'–'+P('lamp_rec_max_cm')+' см.</p>';
+  $('rep').innerHTML=h;
+}
+function renderAll(){
+  const c=checklist();$('chk').innerHTML=c.html;$('btnFinish').disabled=!c.done||ST.finished;
+  renderTable();renderChart();renderRep();renderTask();applySub();
+  const cr=$('calRes');if(cr)cr.textContent='Записано: '+(ST.data.L?fmt(ST.data.L,2):'–')+' × '+(ST.data.W?fmt(ST.data.W,2):'–')+' мм';
+  if(isTest()||DEBUG){const t=truth(ST.device,Eset(),+P('stage_temp_c'));
+    let b=$('dbg');if(!b){b=document.createElement('div');b.id='dbg';b.className='dbg';$('task').parentNode.appendChild(b)}
+    b.innerHTML='ТЕСТ: S = '+fmt(t.S*100,1)+' мм²; E = '+fmt(Eset(),0)+' Вт/м²; I кз = '+fmt(t.Isc*1e3,3)+' мА; U хх = '+fmt(t.Uoc*1e3,1)+' мВ; P<sub>max</sub> = '+fmt(t.Pm*1e3,3)+' мВт; FF = '+fmt(t.FF,2)+'; η = '+fmt(t.eta,2)+' %'}
+}
+function renderTask(){
+  if(ST.sub===1){$('task').innerHTML='<b>Крок 1. Розміри фотоелемента</b> <b>'+esc(ST.cell.label)+'</b>. Штангенциркулем виміряйте довжину та ширину елемента (кнопки «Довжина» і «Ширина», потім «Записати розмір»). Можна виміряти кілька разів – у таблиці буде останнє записане значення. З них далі обчислюється площа, потрібна для густини струму та ККД.';return}
+  $('task').innerHTML='<b>Завдання.</b> Виміряйте I кз та U хх фотоелемента <b>'+esc(ST.cell.label)+'</b> і зніміть його навантажувальну характеристику при освітленні лампою. '+
+  'Виставте лампу на відстані <b>'+P('lamp_rec_min_cm')+'–'+P('lamp_rec_max_cm')+' см</b> від панелі – перетягніть лампу мишкою (відстань показується, поки лампа рухається). Освітленість залежить від відстані: паспорт лампи E = '+fmt(+P('irradiance_wm2'),0)+' Вт/м² на відстані '+fmt(+P('lamp_h0_cm'),0)+' см, далі E змінюється як 1/h². Відстань запишіть у звіт. Столик має водяне охолодження: вмикайте його перед вимірюваннями.';
+}
+
+/* ---------- завершення, вивантаження ---------- */
+function finish(){
+  const d=ST.data;ST.finished=true;
+  const t=areaMm2();
+  logRow('Результати',{cell:ST.cell.id,h_cm:BN.h,isc_ma:+(d.isc.I*1e3).toFixed(5),uoc_mv:+(d.uoc.U*1e3).toFixed(2),length_mm:d.L,width_mm:d.W,area_mm2:+t.toFixed(2),points:d.pts.length});
+  jAdd('Роботу завершено: відліки збережено',{event:'finished'});saveState();renderAll();
+  $('done').classList.remove('hide');
+  $('done').innerHTML='<h3>Вимірювання завершено</h3><p>Дані збережено. Збережіть результати та опрацюйте їх самостійно: побудуйте графіки j(U) та P(U), знайдіть P<sub>max</sub>, FF і ККД.</p><div class="btnrow"><button type="button" id="dlCsv">Завантажити CSV</button><button type="button" class="sec" id="dlPng">Зберегти графік (PNG)</button></div>';
+  $('dlCsv').onclick=csv;$('dlPng').onclick=png;
+}
+function csv(){
+  const d=ST.data;
+  const rows=[['Студент',ST.student.name],['Фотоелемент',ST.cell.label],['Відстань лампи до панелі, см',BN.h],['Довжина, мм',d.L],['Ширина, мм',d.W],['I кз, мА',d.isc?(d.isc.I*1e3).toFixed(5):''],['U хх, мВ',d.uoc?(d.uoc.U*1e3).toFixed(2):''],[],['№','U, мВ','I, мА','R банку, Ом','T, °C']];
+  d.pts.forEach((p,i)=>rows.push([i+1,(p.U*1e3).toFixed(2),(p.I*1e3).toFixed(5),p.R,p.T]));
+  const txt='﻿'+rows.map(r=>r.map(x=>{x=String(x==null?'':x);return /[;"\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(';')).join('\r\n');
+  dl(new Blob([txt],{type:'text/csv;charset=utf-8'}),'lab3_'+ST.student.id+'.csv');
+}
+function png(){
+  const svg=$('chartSvg');if(!svg)return;const x=new XMLSerializer().serializeToString(svg),img=new Image();
+  img.onload=()=>{const c=document.createElement('canvas');c.width=1120;c.height=600;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);c.toBlob(b=>dl(b,'lab3_'+ST.student.id+'.png'))};
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(x);
+}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+
+/* ---------- стан, старт ---------- */
+const SKEY=()=>'lab3_state_'+(ST.student&&ST.student.id);
+function saveState(){try{localStorage.setItem(SKEY(),JSON.stringify({v:1,data:ST.data,finished:ST.finished,sub:ST.sub}))}catch(e){}}
+function loadState(){try{return JSON.parse(localStorage.getItem(SKEY())||'null')}catch(e){return null}}
+const emptyData=()=>({isc:null,uoc:null,L:null,W:null,pts:[]});
+function parseVariant(v){const a=String(v==null?'':v).split(';').map(x=>x.trim());return{cell:a[0]}}  /* варіант = id елемента; відстань лампи задає студент */
+function initStart(){
+  const sel=$('stud');$('yearLbl').textContent='Навчальний рік '+CFG.year;
+  $('loadLbl').style.display='none';sel.disabled=false;
+  CFG.students.forEach(s=>{const o=document.createElement('option');o.value=s.id;o.textContent=s.name+(s.group&&!['–','—','-'].includes(s.group)?' ('+s.group+')':'');sel.appendChild(o)});
+  let last='';try{last=localStorage.getItem('lab3_student')||''}catch(e){}
+  sel.onchange=()=>{const s=CFG.students.find(x=>x.id===sel.value);$('btnStart').disabled=!s;
+    if(!s){$('studInfo').textContent='';return}
+    const v=parseVariant((s.variants||{})[LAB]),c=CFG.cells.find(x=>x.id===v.cell);
+    $('studInfo').textContent=c?'Ваш фотоелемент: '+c.label+'.':'– варіант не призначено';};
+  if(last&&CFG.students.some(x=>x.id===last)){sel.value=last;sel.onchange()}
+  $('btnStart').onclick=()=>{
+    ST.student=CFG.students.find(x=>x.id===sel.value);
+    const v=parseVariant(Q.get('v')||(ST.student.variants||{})[LAB]),c=CFG.cells.find(x=>x.id===v.cell);
+    if(!c){alert('Студенту не призначено варіант (аркуш «Варіанти», колонка lab_3, приклад: C07 – id елемента з аркуша «Л3_Елементи»).');return}
+    try{localStorage.setItem('lab3_student',ST.student.id)}catch(e){}
+    ST.cell=c;ST.device=deviceFromRecord(c);
+    const sv=Q.get('reset')==='1'?null:loadState();ST.data=sv&&sv.data?sv.data:emptyData();ST.finished=!!(sv&&sv.finished);ST.sub=sv&&sv.sub?sv.sub:1;if(ST.finished)ST.sub=2;
+    if(Q.get('reset')==='1'){try{localStorage.removeItem(SKEY());localStorage.removeItem('lab3_journal_'+ST.student.id)}catch(e){}}
+    Object.assign(BN,{lampOn:false,lampT:0,lampF:0,h:Math.round(+P('lamp_h_start_cm')),probes:false,cool:false,mode:3,dig:[0,0,0,0,0,0,0],T:+P('stage_temp_c'),cal:null});
+    if(Q.get('h'))BN.h=+Q.get('h');
+    $('s-start').classList.add('hide');$('s-work').classList.remove('hide');
+    buildScene();bindScene();jRender();updScene();updLCD();renderAll();
+    if(!sv)jAdd('Початок роботи: '+c.label,{event:'start',param:'cell',value:c.id});
+    else say('Відновлено збережений прогрес.');
+    if(ST.finished){$('done').classList.remove('hide');$('done').innerHTML='<h3>Вимірювання завершено</h3><div class="btnrow"><button type="button" id="dlCsv">Завантажити CSV</button><button type="button" class="sec" id="dlPng">Зберегти графік (PNG)</button></div>';$('dlCsv').onclick=csv;$('dlPng').onclick=png}
+    else say(ST.sub===1?'Спочатку виміряйте розміри фотоелемента штангенциркулем.':'Виставте лампу на відстані '+P('lamp_rec_min_cm')+'–'+P('lamp_rec_max_cm')+' см від панелі, увімкніть її та охолодження і опустіть зонди.');
+    startLoop();
+  };
+}
+const isTestStud=s=>s&&String(s.year)==='усі';
+function bindScene(){
+  const sc=$('scene'),lb=$('lampBody');let off=0;
+  const svgY=e=>{const pt=sc.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(sc.getScreenCTM().inverse()).y};
+  lb.addEventListener('pointerdown',e=>{if(ST.finished)return;BN.drag=true;off=svgY(e)-Math.round(172-2.9*BN.h);try{sc.setPointerCapture(e.pointerId)}catch(_){ }lb.style.cursor='grabbing';e.preventDefault();updScene()});
+  sc.addEventListener('pointermove',e=>{if(!BN.drag)return;
+    const h=Math.max(+P('lamp_h_min_cm'),Math.min(+P('lamp_h_max_cm'),Math.round((172-(svgY(e)-off))/2.9)));
+    if(h!==BN.h){BN.h=h;hDeb();updScene();updLCD()}});
+  const up=e=>{if(!BN.drag)return;BN.drag=false;lb.style.cursor='grab';SHOWDIM(1200);try{sc.releasePointerCapture(e.pointerId)}catch(_){ }};
+  sc.addEventListener('pointerup',up);sc.addEventListener('pointercancel',up);
+  $('scene').onclick=e=>{const g=e.target.closest('[data-act]');if(g)act(g.dataset.act)};
+}
+let loopT=null,lastT=0,lcdT=0;
+function startLoop(){
+  if(loopT)clearInterval(loopT);lastT=performance.now();
+  loopT=setInterval(()=>{const n=performance.now(),dt=(n-lastT)/1000*SPEED;lastT=n;tick(dt);lcdT+=n;updScene();if(!updLCD.t||n-updLCD.t>400){updLCD.t=n;updLCD()}},200);
+}
+$('btnRestart').onclick=()=>{
+  if(!confirm('Почати вимірювання спочатку? Усі записані відліки буде видалено.'))return;
+  ST.data=emptyData();ST.finished=false;ST.sub=1;$('done').classList.add('hide');saveState();jAdd('Вимірювання розпочато спочатку',{event:'restart'});say('Усі відліки очищено. Можна вимірювати заново.');renderAll();
+};
+$('btnNext').onclick=()=>{if(!(ST.data.L&&ST.data.W))return;ST.sub=2;jAdd('Розміри виміряно, перехід до електричних вимірювань',{event:'step_electrical'});saveState();renderAll();updScene();say('Виставте лампу на відстані '+P('lamp_rec_min_cm')+'–'+P('lamp_rec_max_cm')+' см від панелі, увімкніть її та охолодження і опустіть зонди.')};
+$('btnBack').onclick=()=>{ST.sub=1;saveState();renderAll()};
+$('btnFinish').onclick=()=>{if(!ST.finished)finish()};
+(async()=>{
+  try{await loadConfig()}catch(e){$('status').textContent='Помилка конфігурації: '+e.message;$('loadLbl').textContent='Не вдалося завантажити список студентів: '+e.message;return}
+  setStatus();initStart();
+})();
+</script>
+</body>
+</html>
