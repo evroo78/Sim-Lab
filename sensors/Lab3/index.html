@@ -55,10 +55,11 @@ details summary{cursor:pointer;font-weight:600}
 
 <section id="s-start" class="card">
   <h2>Початок роботи</h2>
-  <p>Оберіть себе зі списку.</p>
+  <p>Оберіть свою групу, а потім себе зі списку.</p>
   <div id="yearLbl" class="hint"></div>
   <div id="loadLbl" class="hint">⏳ Завантажуємо список студентів…</div>
-  <select id="stud" disabled><option value="">– оберіть студента –</option></select>
+  <select id="grp" disabled><option value="">– оберіть групу –</option></select>
+  <select id="stud" disabled style="margin-top:8px"><option value="">– спочатку оберіть групу –</option></select>
   <p id="studInfo" class="hint"></p>
   <button id="btnStart" disabled>Почати</button>
 </section>
@@ -119,6 +120,9 @@ function Q_(){try{return JSON.parse(localStorage.getItem('lab3_queue')||'[]')}ca
 function saveQ(q){window.__q3=q;try{localStorage.setItem('lab3_queue',JSON.stringify(q))}catch(e){}}
 function setStatus(){
   const s=$('status'),n=Q_().length;
+  /* індикатор зв'язку з таблицею показуємо лише на сторінці вибору студента (а також у режимі ?debug=1 і для тестового студента) */
+  {const st0=$('s-start'),onStart=st0&&!st0.classList.contains('hide');
+   s.style.display=(onStart||new URLSearchParams(location.search).get('debug')==='1'||(ST.student&&ST.student.id==='test'))?'':'none';}
   if(MODE==='demo'){s.textContent='Демо-режим: дані не записуються в таблицю';s.className='demo'}
   else if(n){s.textContent='Таблиця: у черзі '+n;s.className='queue'}
   else{s.textContent='Таблиця: підключено';s.className='live'}
@@ -145,8 +149,10 @@ function normalize(r){
   if(!year){  /* резервний config.js: рахуємо варіанти тут, як це робить Code.gs */
     year=curYear((r.settings||{}).year_start_month);
     const vs=r.variants||[];
-    const mk=s=>{const row=vs.find(v=>String(v.variant)===String(s.variant));const v={};
-      if(row)Object.keys(row).forEach(k=>{const m=/^lab_?(\d+)$/i.exec(k);if(m&&String(row[k])!=='')v[+m[1]]=row[k]});
+    const labs=[...new Set(vs.flatMap(r=>Object.keys(r)).map(k=>/^lab_?(\d+)$/i.exec(k)).filter(Boolean).map(m=>+m[1]))];
+    const num=(s,n)=>{const x=s['variant_'+n];return(x!==undefined&&x!==null&&String(x)!=='')?x:s.variant};  /* variant_N – номер варіанта для лаби N; порожньо – загальний variant */
+    const mk=s=>{const v={};labs.forEach(n=>{const k=num(s,n),row=String(k)===''?null:vs.find(r=>String(r.variant)===String(k));
+        const key=Object.keys(row||{}).find(c=>new RegExp('^lab_?'+n+'$','i').test(c));if(row&&key&&String(row[key])!=='')v[n]=row[key]});
       return{id:s.id,group:s.group,name:s.name,variants:v}};
     const real=studs.filter(s=>String(s.year)===year),test=studs.filter(s=>String(s.year)==='усі');
     studs=real.slice();if(!real.length||+(r.settings||{}).show_test_always===1)studs=studs.concat(test);
@@ -504,7 +510,7 @@ function renderRep(){
 function renderAll(){
   const c=checklist();$('chk').innerHTML=c.html;$('btnFinish').disabled=!c.done||ST.finished;
   renderTable();renderChart();renderRep();renderTask();applySub();
-  const cr=$('calRes');if(cr)cr.textContent='Записано: '+(ST.data.L?fmt(ST.data.L,2):'–')+' × '+(ST.data.W?fmt(ST.data.W,2):'–')+' мм';
+  const cr=$('calRes');if(cr)cr.textContent='Довжина: '+(ST.data.L?fmt(ST.data.L,2)+' мм':'не записано')+' · Ширина: '+(ST.data.W?fmt(ST.data.W,2)+' мм':'не записано');
   if(isTest()||DEBUG){const t=truth(ST.device,Eset(),+P('stage_temp_c'));
     let b=$('dbg');if(!b){b=document.createElement('div');b.id='dbg';b.className='dbg';$('task').parentNode.appendChild(b)}
     b.innerHTML='ТЕСТ: S = '+fmt(t.S*100,1)+' мм²; E = '+fmt(Eset(),0)+' Вт/м²; I кз = '+fmt(t.Isc*1e3,3)+' мА; U хх = '+fmt(t.Uoc*1e3,1)+' мВ; P<sub>max</sub> = '+fmt(t.Pm*1e3,3)+' мВт; FF = '+fmt(t.FF,2)+'; η = '+fmt(t.eta,2)+' %'}
@@ -547,14 +553,19 @@ const emptyData=()=>({isc:null,uoc:null,L:null,W:null,pts:[]});
 function parseVariant(v){const a=String(v==null?'':v).split(';').map(x=>x.trim());return{cell:a[0]}}  /* варіант = id елемента; відстань лампи задає студент */
 function initStart(){
   const sel=$('stud');$('yearLbl').textContent='Навчальний рік '+CFG.year;
-  $('loadLbl').style.display='none';sel.disabled=false;
-  CFG.students.forEach(s=>{const o=document.createElement('option');o.value=s.id;o.textContent=s.name+(s.group&&!['–','—','-'].includes(s.group)?' ('+s.group+')':'');sel.appendChild(o)});
+  $('loadLbl').style.display='none';
+  const grp=$('grp'),noG=g=>['–','—','-',''].includes(g);grp.disabled=false;
+  [...new Set(CFG.students.map(s=>s.group||'–'))].forEach(g=>{const o=document.createElement('option');o.value=g;o.textContent=noG(g)?'без групи (тестовий)':g;grp.appendChild(o)});
+  const fillStud=g=>{sel.innerHTML='<option value="">– оберіть себе –</option>';
+    CFG.students.filter(s=>(s.group||'–')===g).forEach(s=>{const o=document.createElement('option');o.value=s.id;o.textContent=s.name;sel.appendChild(o)});
+    sel.disabled=!g;$('btnStart').disabled=true;$('studInfo').textContent=''};
+  grp.onchange=()=>fillStud(grp.value);
   let last='';try{last=localStorage.getItem('lab3_student')||''}catch(e){}
   sel.onchange=()=>{const s=CFG.students.find(x=>x.id===sel.value);$('btnStart').disabled=!s;
     if(!s){$('studInfo').textContent='';return}
     const v=parseVariant((s.variants||{})[LAB]),c=CFG.cells.find(x=>x.id===v.cell);
     $('studInfo').textContent=c?'Ваш фотоелемент: '+c.label+'.':'– варіант не призначено';};
-  if(last&&CFG.students.some(x=>x.id===last)){sel.value=last;sel.onchange()}
+  {const ls=CFG.students.find(x=>x.id===last);if(ls){grp.value=ls.group||'–';fillStud(grp.value);sel.value=last;sel.onchange()}}
   $('btnStart').onclick=()=>{
     ST.student=CFG.students.find(x=>x.id===sel.value);
     const v=parseVariant(Q.get('v')||(ST.student.variants||{})[LAB]),c=CFG.cells.find(x=>x.id===v.cell);
@@ -565,7 +576,7 @@ function initStart(){
     if(Q.get('reset')==='1'){try{localStorage.removeItem(SKEY());localStorage.removeItem('lab3_journal_'+ST.student.id)}catch(e){}}
     Object.assign(BN,{lampOn:false,lampT:0,lampF:0,h:Math.round(+P('lamp_h_start_cm')),probes:false,cool:false,mode:3,dig:[0,0,0,0,0,0,0],T:+P('stage_temp_c'),cal:null});
     if(Q.get('h'))BN.h=+Q.get('h');
-    $('s-start').classList.add('hide');$('s-work').classList.remove('hide');
+    $('s-start').classList.add('hide');setStatus();$('s-work').classList.remove('hide');
     buildScene();bindScene();jRender();updScene();updLCD();renderAll();
     if(!sv)jAdd('Початок роботи: '+c.label,{event:'start',param:'cell',value:c.id});
     else say('Відновлено збережений прогрес.');

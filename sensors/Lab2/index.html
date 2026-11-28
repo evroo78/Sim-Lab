@@ -152,11 +152,12 @@ footer b{color:var(--ink);font-weight:600}
 </head>
 <body>
 <header>
-  <div class="hl"><div class="course" id="hCourse">Електронні сенсори</div><h1>Лабораторна робота №2. Виготовлення ємнісного сенсора вологості</h1></div>
+  <div class="hl"><a href="../index.html" title="До сторінки курсу" style="color:inherit;text-decoration:none"><div class="course" id="hCourse">Електронні сенсори</div></a><h1>Лабораторна робота №2. Виготовлення ємнісного сенсора вологості</h1></div>
   <nav id="nav">
     <div class="dd"><button class="navb" id="navLabs" type="button">Лабораторні роботи ▾</button><div class="ddm hide" id="labsMenu"></div></div>
     <button class="navb" id="navCourse" type="button">Про курс</button>
     <button class="navb" id="navAuthor" type="button">Про автора курсу</button>
+    <a class="navb" id="navAll" href="../../index.html" style="text-decoration:none" title="Перейти до списку всіх курсів">Усі курси</a>
     <button class="navb hide" id="navWho" type="button" title="Повернутися до вибору студента (прогрес збережеться)">Змінити студента</button>
   </nav>
   <span id="status">завантаження…</span>
@@ -165,10 +166,11 @@ footer b{color:var(--ink);font-weight:600}
 
 <section id="s-start" class="card">
   <h2>Початок роботи</h2>
-  <p>Оберіть себе зі списку.</p>
+  <p>Оберіть свою групу, а потім себе зі списку.</p>
   <div id="yearLbl" class="hint"></div>
   <div id="loadLbl" class="hint">⏳ Завантажуємо список студентів…</div>
-  <select id="stud" disabled><option value="">– оберіть студента –</option></select>
+  <select id="grp" disabled><option value="">– оберіть групу –</option></select>
+  <select id="stud" disabled style="margin-top:8px"><option value="">– спочатку оберіть групу –</option></select>
   <p id="studInfo" class="hint"></p>
   <button id="btnStart" disabled>Почати</button>
 </section>
@@ -680,7 +682,11 @@ function Q_(){try{return JSON.parse(localStorage.getItem('lab2_queue')||'[]')}ca
 function saveQ(q){window.__q=q;try{localStorage.setItem('lab2_queue',JSON.stringify(q))}catch(e){}}
 function setStatus(){
   const s=$('status'),n=Q_().length;
+  /* індикатор зв'язку з таблицею показуємо лише на сторінці вибору студента (а також у режимі ?debug=1 і для тестового студента) */
+  {const st0=$('s-start'),onStart=st0&&!st0.classList.contains('hide');
+   s.style.display=(onStart||new URLSearchParams(location.search).get('debug')==='1'||(ST.student&&ST.student.id==='test'))?'':'none';}
   if(MODE==='demo'){s.textContent='Демо-режим: дані не записуються в таблицю';s.className='demo'}
+  else if(MODE==='offline'){s.textContent='Немає зв\'язку з таблицею ('+CFGERR+'): показано збережені/резервні дані'+(n?'; у черзі '+n:'');s.className='demo'}
   else if(n){s.textContent='Таблиця: у черзі '+n;s.className='queue'}
   else{s.textContent='Таблиця: підключено';s.className='live'}
 }
@@ -722,12 +728,13 @@ function fillMissing(c){
   c.params=c.params||{};Object.keys(fb.params||{}).forEach(k=>{if(c.params[k]===undefined||c.params[k]===''){c.params[k]=fb.params[k];miss.push(k)}});
   if(miss.length)console.warn('Взято з config.js (немає в таблиці):',miss.join(', '));c._missing=miss;return c;
 }
+let CFGERR='';
 async function loadConfig(){
   if(SURL()){
     try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),10000);
     const r=await fetch(SURL()+'?action=config&lab='+LAB,{cache:'no-store',signal:ac.signal});clearTimeout(to);const raw=await r.json();if(raw.error)throw new Error(raw.error);CFG=fillMissing(normalize(raw));MODE='live';
         try{localStorage.setItem('lab2_cfg2',JSON.stringify(CFG))}catch(e){} return}
-    catch(e){MODE='offline'}
+    catch(e){MODE='offline';CFGERR=(e&&e.name==='AbortError')?'таймаут 10 с':String((e&&e.message)||e)}
     try{const c=JSON.parse(localStorage.getItem('lab2_cfg2')||'null');if(c&&c.materials){CFG=fillMissing(c);return}}catch(e){}
   }
   CFG=normalize(window.CONFIG_FALLBACK||{});
@@ -775,15 +782,20 @@ function restoreState(o){
 function initStart(){
   const sel=$('stud');
   const yl=$('yearLbl');if(yl)yl.textContent='Навчальний рік '+CFG.year;
-  $('loadLbl').style.display='none';sel.disabled=false;
-  CFG.students.forEach(s=>{const o=document.createElement('option');o.value=s.id;o.textContent=s.name+(s.group&&!['–','—','-'].includes(s.group)?' ('+s.group+')':'');sel.appendChild(o)});
+  $('loadLbl').style.display='none';
+  const grp=$('grp'),noG=g=>['–','—','-',''].includes(g);grp.disabled=false;
+  [...new Set(CFG.students.map(s=>s.group||'–'))].forEach(g=>{const o=document.createElement('option');o.value=g;o.textContent=noG(g)?'без групи (тестовий)':g;grp.appendChild(o)});
+  const fillStud=g=>{sel.innerHTML='<option value="">– оберіть себе –</option>';
+    CFG.students.filter(s=>(s.group||'–')===g).forEach(s=>{const o=document.createElement('option');o.value=s.id;o.textContent=s.name;sel.appendChild(o)});
+    sel.disabled=!g;$('btnStart').disabled=true;$('studInfo').textContent=''};
+  grp.onchange=()=>fillStud(grp.value);
   let last='';try{last=localStorage.getItem('lab2_student')||''}catch(e){}
   sel.onchange=()=>{
     const s=CFG.students.find(x=>x.id===sel.value);
     $('btnStart').disabled=!s;
     $('studInfo').textContent=s?('Ваші вологочутливі шари: '+(parseLayers((s.variants||{})[LAB]).map(id=>{const l=layerOf(id);return l?l.name+' ('+l.formula+')':id}).join(' та ')||'– не призначено')):'';
   };
-  if(last&&CFG.students.some(x=>x.id===last)){sel.value=last;sel.onchange()}
+  {const ls=CFG.students.find(x=>x.id===last);if(ls){grp.value=ls.group||'–';fillStud(grp.value);sel.value=last;sel.onchange()}}
   $('btnStart').onclick=async()=>{
     ST.student=CFG.students.find(x=>x.id===sel.value);ST.metal='Ni';ST.layers=parseLayers(Q.get('layers')||(ST.student.variants||{})[LAB]);
     if(ST.layers.length!==2||!ST.layers.every(layerOf)){alert('Студенту не призначено два шари (аркуш «Варіанти», приклад: PA;SLC; id шарів – в аркуші «Л2_Шари»).');return}
@@ -791,7 +803,7 @@ function initStart(){
     if(Q.get('reset')==='1'){clearState();try{localStorage.removeItem(JKEY())}catch(e){}}
     jRender();
     await loadTotals(ST.student.id);
-    $('s-start').classList.add('hide');$('navWho').classList.remove('hide');
+    $('s-start').classList.add('hide');setStatus();$('navWho').classList.remove('hide');
     const saved=loadState();
     if(saved&&saved.v===1){resumeFrom(saved)}else{startA1()}
   };
