@@ -16,6 +16,7 @@ window.COMMON = {
   faculty: 'Факультет електроніки',
   author: 'Шевлякова Ганна Вікторівна',
   credit: 'Виконано з використанням Claude (Anthropic)',
+  disclaimer: 'Неофіційний навчальний ресурс викладача. Не є офіційним сайтом КПІ ім. Ігоря Сікорського. Сайт не запитує паролів і не збирає персональних даних, окрім результатів виконання лабораторних.',
   year: '2026',
   about_author: '<p><b>Шевлякова Ганна Вікторівна</b></p><p>Факультет електроніки, КПІ ім. Ігоря Сікорського.</p><p>Старший викладач кафедри електронної інженерії, мікро- та біомедичної електроніки.</p><p>📧 email: shevliakova.hanna@edu.kpi.ua</p>'
 };
@@ -211,7 +212,8 @@ window.COURSES = {
   var foot = document.createElement('footer'); foot.className = 'sx-foot';
   foot.innerHTML = '<div><b>' + (C ? S.course : 'Онлайн-симулятори лабораторних робіт') + '</b>' + (C ? ' · онлайн-симулятор лабораторних робіт' : '') +
     '<br>' + (C ? S.department : S.faculty) + '<br>' + S.university + '</div>' +
-    '<div style="text-align:right">Автор: <b>' + S.author + '</b><br>' + S.credit + '<br>© ' + S.year + '</div>';
+    '<div style="text-align:right">Автор: <b>' + S.author + '</b><br>' + S.credit + '<br>© ' + S.year + '</div>' +
+    (S.disclaimer ? '<div style="flex-basis:100%;font-size:12px;opacity:.75;margin-top:6px">' + S.disclaimer + '</div>' : '');
   document.body.appendChild(foot);
 
   // вікно «Про…»
